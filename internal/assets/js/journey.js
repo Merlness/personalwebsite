@@ -33,14 +33,59 @@
     };
   });
 
-  var total = route.getTotalLength();
+  // The route is drawn by rebuilding its path up to the current length, not
+  // with a dash offset. iPhone Safari places long dashes at a different length
+  // than getTotalLength() reports, so the line ran ahead of the pen or broke
+  // into pieces. Measuring the points here gives every browser the same line.
+  var nums = (route.getAttribute('d') || '').match(/-?\d*\.?\d+/g) || [];
+  var xs = [], ys = [], cum = [];
+  for (var n = 0; n + 1 < nums.length; n += 2) {
+    var x = parseFloat(nums[n]), y = parseFloat(nums[n + 1]);
+    var prev = xs.length - 1;
+    cum.push(prev < 0 ? 0 : cum[prev] + Math.hypot(x - xs[prev], y - ys[prev]));
+    xs.push(x);
+    ys.push(y);
+  }
+  if (!xs.length) return;
+  var total = cum[cum.length - 1];
   var dataTotal = parseFloat(root.dataset.routeLen) || total;
   var k = total / dataTotal; // data lengths are straight-line sums; keep them in step with the real path
   var box = svg.viewBox.baseVal;
   var ZOOM = 2.6;
 
-  route.style.strokeDasharray = total;
-  route.style.strokeDashoffset = total;
+  // Index of the last point at or before length L.
+  function seek(L) {
+    var lo = 0, hi = cum.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (cum[mid] <= L) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  function pointAt(L) {
+    var i = seek(L);
+    if (i >= cum.length - 1) return { i: i, x: xs[i], y: ys[i] };
+    var seg = cum[i + 1] - cum[i];
+    var t = seg > 0 ? (L - cum[i]) / seg : 0;
+    return { i: i, x: xs[i] + (xs[i + 1] - xs[i]) * t, y: ys[i] + (ys[i + 1] - ys[i]) * t };
+  }
+
+  var lastDrawn = -1;
+  function drawTo(L) {
+    var p = pointAt(L);
+    if (L === lastDrawn) return p;
+    lastDrawn = L;
+    if (L <= 0) {
+      route.setAttribute('d', '');
+      return p;
+    }
+    var parts = ['M' + xs[0] + ' ' + ys[0]];
+    for (var j = 1; j <= p.i; j++) parts.push('L' + xs[j] + ' ' + ys[j]);
+    parts.push('L' + p.x.toFixed(1) + ' ' + p.y.toFixed(1));
+    route.setAttribute('d', parts.join(' '));
+    return p;
+  }
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
@@ -93,9 +138,8 @@
       day = cur.day;
     }
 
-    var drawn = len * k;
-    route.style.strokeDashoffset = Math.max(0, total - drawn);
-    var p = route.getPointAtLength(drawn);
+    var drawn = Math.min(total, Math.max(0, len * k));
+    var p = drawTo(drawn);
     pen.setAttribute('cx', p.x);
     pen.setAttribute('cy', p.y);
 

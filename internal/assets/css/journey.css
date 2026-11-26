@@ -252,8 +252,8 @@ html:has(.jr) { overflow-x: clip; }
 .jr-border { stroke: var(--k); stroke-width: 1; opacity: 0.28; }
 .jr-coast { stroke: var(--k); stroke-width: 2.2; opacity: 0.9; }
 .jr-ghost { stroke: var(--k); stroke-width: 1.2; stroke-dasharray: 1 5; opacity: 0.4; }
-/* The route is drawn with a dash offset, and dashes follow screen pixels under
-   non-scaling-stroke. So the route alone scales with the map. */
+/* The route alone scales with the map, so it reads thicker when the map zooms
+   in. journey.js draws it by rebuilding its path, not with a dash offset. */
 .jr-route { stroke: var(--a); stroke-width: 2.4; vector-effect: none; }
 
 .jr-state {

@@ -2,6 +2,7 @@ package components
 
 import (
 	"fmt"
+	"time"
 	"personalwebsite/internal/journey"
 )
 
@@ -66,7 +67,7 @@ templ JourneyList(journeys []journey.Journey) {
 templ JourneyPage(j journey.Journey) {
 	@Layout(j.Title + " | Merl Martin") {
 		<link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&display=swap" rel="stylesheet"/>
-		<link href="/assets/css/journey.css" rel="stylesheet"/>
+		<link href={ fmt.Sprintf("/assets/css/journey.css?v=%d", time.Now().Unix()) } rel="stylesheet"/>
 		<div class="jr" style={ journeyVars(j.Palette) } data-route-len={ fmt.Sprintf("%.1f", j.RouteLen) }>
 			<div class="jr-sky" aria-hidden="true">
 				<div class="jr-comet"></div>
@@ -186,6 +187,6 @@ templ JourneyPage(j journey.Journey) {
 				</div>
 			</div>
 		</div>
-		<script defer src="/assets/js/journey.js"></script>
+		<script defer src={ fmt.Sprintf("/assets/js/journey.js?v=%d", time.Now().Unix()) }></script>
 	}
 }
