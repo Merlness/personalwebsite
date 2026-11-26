@@ -166,6 +166,17 @@
   .today-row .v { flex: 1; }
   .today-row .v.dim { color: var(--muted); }
 
+  /* follow-ups from the morning brief */
+  .follow-ups { padding: 14px; }
+  .follow-ups h2 { font-size: 1rem; margin-bottom: 4px; }
+  .follow-ups ul { list-style: none; margin: 10px 0 0; }
+  .follow-ups li { border-top: 1px solid var(--border); padding: 9px 0; overflow-wrap: anywhere; }
+  .follow-ups li p { margin-top: 3px; }
+  .follow-ups a {
+    display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px;
+    color: var(--accent); font-size: 0.9rem; font-weight: 600;
+  }
+
   /* linkedin */
   .photo-btn {
     padding: 18px 16px; border-radius: 14px; border: 1px solid var(--border);
@@ -316,6 +327,12 @@
 
 <main>
   <section id="tab-today">
+    <section id="followUps" class="today follow-ups hidden" aria-labelledby="followUpsHeading">
+      <h2 id="followUpsHeading">Follow-ups</h2>
+      <p id="followUpStatus" class="muted" role="status">Loading morning brief…</p>
+      <ul id="followUpList"></ul>
+      <a href="https://mail.google.com/mail/#search/label%3A%40Today" target="_blank" rel="noopener noreferrer">Open @Today in Gmail</a>
+    </section>
     <div id="todayCard"></div>
     <div id="taskList"></div>
   </section>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePlanItems, buildWorkoutLog } from "../js/workout-log.js";
+import { parseWorkoutPlan, buildWorkoutLog } from "../js/workout-log.js";
 
 const CARD = `WORKOUT
 
@@ -34,15 +34,40 @@ Readiness:
 Notes:
 `;
 
-test("parsePlanItems lists exercises between PLAN and ADJUSTMENT, grouped", () => {
-  const items = parsePlanItems(CARD);
+test("parseWorkoutPlan lists exercises between PLAN and ADJUSTMENT, grouped", () => {
+  const { items } = parseWorkoutPlan(CARD);
   assert.deepEqual(items.map((i) => i.group), ["Warm-up, 6-8 min:", "Warm-up, 6-8 min:", "Block A, posterior chain:", "Block A, posterior chain:", "Finisher:"]);
   assert.equal(items[2].text, "A1. DB Romanian deadlift, 4 x 6, 3-second lowering, rest 90s. Start 40-45 lb DBs.");
   assert.ok(!items.some((i) => i.text.includes("100%")), "adjustment bullets excluded");
 });
 
-test("parsePlanItems handles a card with no PLAN section", () => {
-  assert.deepEqual(parsePlanItems("WORKOUT\n\nno plan today"), []);
+test("parseWorkoutPlan handles a card with no exercises", () => {
+  assert.deepEqual(parseWorkoutPlan("WORKOUT\n\nno plan today").items, []);
+});
+
+test("current coach cards show the exercise blocks and keep substitutions out of the checklist", () => {
+  const card = [
+    "WORKOUT", "", "Day: Day 1, Absolute Force.", "",
+    "WARM-UP, 6 min", "- Bike, 4 min", "",
+    "BLOCK A, lower push and upper push", "- A1. DB split squat", "- A2. Chest press", "",
+    "FINISHER", "- Suitcase carry", "",
+    "SWAP, if the hip is loud", "- Low step-ups", "",
+    "HOME PLAN, no equipment", "- Push-ups", "",
+    "ADJUSTMENT", "- Skip the carry if short on time.", "",
+    "ACTUALS", "Notes:",
+  ].join("\r\n");
+  const { introduction, items, options } = parseWorkoutPlan(card);
+  assert.match(introduction, /Day 1/);
+  assert.doesNotMatch(introduction, /WARM-UP/);
+  assert.deepEqual(items.map(({ group, text }) => [group, text]), [
+    ["WARM-UP, 6 min", "Bike, 4 min"],
+    ["BLOCK A, lower push and upper push", "A1. DB split squat"],
+    ["BLOCK A, lower push and upper push", "A2. Chest press"],
+    ["FINISHER", "Suitcase carry"],
+  ]);
+  assert.match(options, /HOME PLAN/);
+  assert.match(options, /Low step-ups/);
+  assert.doesNotMatch(options, /ACTUALS/);
 });
 
 test("buildWorkoutLog composes a complete natural-language entry", () => {

@@ -1,4 +1,4 @@
-const CACHE = "capture-v18";
+const CACHE = "capture-v20";
 const SHELL = [
   "./",
   "index.html",
@@ -14,6 +14,7 @@ const SHELL = [
   "js/github-api.js",
   "js/agent-client.js",
   "js/setup-link.js",
+  "js/daily-brief.js",
 ];
 
 self.addEventListener("install", (e) => {

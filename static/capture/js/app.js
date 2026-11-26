@@ -4,15 +4,17 @@
 import { parseTasks, addTask, completeTask, updateTask, deleteTask, effectivePriority } from "./tasks-model.js";
 import { buildEntry, insertUnderUnprocessed, insertAllUnderUnprocessed, parseUnprocessed, markProcessed } from "./capture-entry.js";
 import { extractPhoneCard, weekAhead } from "./workout-view.js";
-import { parsePlanItems, buildWorkoutLog } from "./workout-log.js";
+import { parseWorkoutPlan, buildWorkoutLog } from "./workout-log.js";
 import { classifyCapture, draftLinkedInPost } from "./gemini.js";
 import { GitHubClient } from "./github-api.js";
 import { streamAgent, signedIn, loginURL } from "./agent-client.js";
 import { parseSetupFragment } from "./setup-link.js";
+import { briefDateToday, parseDailyBrief } from "./daily-brief.js";
 
 const FILES = {
   tasks: "tasks.md",
   inbox: "inbox.md",
+  dailyBrief: "pulse/daily-brief.md",
   workoutCapture: "pulse/workout-capture.md",
   todayWorkout: "pulse/today-workout.md",
   ledger: "pulse/workout-ledger.md",
@@ -157,7 +159,7 @@ for (const t of TABS) $(`nav-${t}`).onclick = () => showTab(t);
 // Which tab renders a given organizer file. Used to show where an edit landed
 // when the agent changes something the current screen does not display.
 function tabForPath(path) {
-  if (path === FILES.tasks || path === FILES.inbox) return "today";
+  if ([FILES.tasks, FILES.inbox, FILES.dailyBrief].includes(path)) return "today";
   if (path.startsWith("pulse/")) return "workout";
   if (path.startsWith("drafts/linkedin/")) return "linkedin";
   return null;
@@ -295,6 +297,7 @@ let inboxItems = []; // last known unprocessed captures, for re-renders
 
 async function loadTasks() {
   if (!ready) return;
+  loadFollowUps();
   // Instant paint from cache, then revalidate over the network (SWR).
   const cachedTasks = cachedContent(FILES.tasks);
   if (cachedTasks !== null) {
@@ -314,6 +317,44 @@ async function loadTasks() {
     readFile(FILES.todayWorkout).then(renderToday, () => {});
   } catch (e) {
     if (cachedTasks === null) $("taskList").innerHTML = `<div class="muted pad">Could not load tasks (${e.message})</div>`;
+  }
+}
+
+let followUpRequest;
+
+function loadFollowUps() {
+  if (followUpRequest) return;
+  const panel = $("followUps");
+  if (panel.classList.contains("hidden")) {
+    const cached = cachedContent(FILES.dailyBrief);
+    if (cached) renderFollowUps(parseDailyBrief(cached), true);
+    panel.classList.remove("hidden");
+  }
+  followUpRequest = readFile(FILES.dailyBrief)
+    .then(({ content, offline }) => renderFollowUps(parseDailyBrief(content), offline))
+    .catch(() => renderFollowUps(null))
+    .finally(() => { followUpRequest = null; });
+}
+
+function renderFollowUps(brief, offline) {
+  const list = $("followUpList");
+  list.replaceChildren();
+  if (!brief) {
+    $("followUpStatus").textContent = "Morning brief unavailable.";
+    return;
+  }
+
+  const current = brief.date === briefDateToday();
+  const status = current ? "Today’s morning brief" : `Last brief · ${brief.date}`;
+  $("followUpStatus").textContent = [
+    status,
+    offline && "Saved copy",
+    !brief.picks.length && "No follow-ups listed",
+  ].filter(Boolean).join(" · ");
+  for (const pick of brief.picks) {
+    const item = el("li", "");
+    item.append(el("strong", "", pick.name), el("p", "muted", pick.summary));
+    list.appendChild(item);
   }
 }
 
@@ -629,14 +670,13 @@ function putWorkoutState(s) { localStorage.setItem(WS_KEY, JSON.stringify(s)); }
 function renderWorkoutCard(root, activeDay, card) {
   root.innerHTML = "";
   const state = getWorkoutState(activeDay);
-  const items = parsePlanItems(card);
+  const { introduction, items, options } = parseWorkoutPlan(card);
   // Local re-render: ticking a checkbox or adjustment only changes on-device
   // state, so repaint from the card already in memory instead of refetching.
   const rerender = () => renderWorkoutCard(root, activeDay, card);
 
   // context above the plan (goal, hip check, timing)
-  const head = card.split(/^PLAN$/m)[0].trim();
-  if (head) root.appendChild(el("div", "card-body", head));
+  if (introduction) root.appendChild(el("div", "card-body", introduction));
 
   // adjustment selector
   const adjRow = el("div", "adj-row");
@@ -674,6 +714,12 @@ function renderWorkoutCard(root, activeDay, card) {
     row.appendChild(box);
     row.appendChild(el("div", "task-text", it.text));
     root.appendChild(row);
+  }
+
+  if (options) {
+    const details = el("details", "card-body");
+    details.append(el("summary", "", "Workout options"), el("div", "", options));
+    root.appendChild(details);
   }
 
   // actuals form
