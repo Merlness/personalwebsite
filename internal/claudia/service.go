@@ -166,7 +166,7 @@ func (s *Service) Tick(ctx context.Context) {
 			}
 		}
 	}
-
+	s.enrich(ctx)
 	s.readContacted(ctx, now)
 
 	var due []Outgoing
@@ -198,6 +198,26 @@ func (s *Service) Tick(ctx context.Context) {
 			_ = s.withState(func(st *State) { st.Pending[id] = Pending{Kind: o.Pending, Day: st.Day} })
 		}
 	}
+}
+
+// enrich adds the ledger's reasons and Gmail links to today's list, once a
+// day. A failed read is retried on a later tick.
+func (s *Service) enrich(ctx context.Context) {
+	var need bool
+	_ = s.withState(func(st *State) { need = st.ChaseLoaded && !st.Enriched && len(st.Chase) > 0 })
+	if !need {
+		return
+	}
+	ledger, err := s.Files.Get(ctx, pathThreads)
+	if err != nil {
+		log.Printf("claudia: thread ledger: %v", err)
+		return
+	}
+	threads := ParseThreads(ledger)
+	_ = s.withState(func(st *State) {
+		Enrich(st.Chase, threads)
+		st.Enriched = true
+	})
 }
 
 // contactedEvery is how often the shared "already handled" list is read.

@@ -432,7 +432,17 @@ func toComponents(rows [][]claudia.Button) []discordgo.MessageComponent {
 		}
 		var buttons []discordgo.MessageComponent
 		for _, btn := range row {
-			if len(buttons) == 5 || btn.ID == "" || btn.Label == "" {
+			if len(buttons) == 5 || btn.Label == "" {
+				continue
+			}
+			if btn.URL != "" {
+				// A link button opens the page and sends the bot nothing.
+				if strings.HasPrefix(btn.URL, "https://") && len(btn.URL) <= 512 {
+					buttons = append(buttons, discordgo.Button{Label: clip(btn.Label, 80), Style: discordgo.LinkButton, URL: btn.URL})
+				}
+				continue
+			}
+			if btn.ID == "" {
 				continue
 			}
 			style, ok := styles[btn.Style]

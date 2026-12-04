@@ -49,8 +49,13 @@ const (
 )
 
 type ChaseItem struct {
-	Name   string `json:"name"`
-	Note   string `json:"note,omitempty"`
+	Name string `json:"name"`
+	Note string `json:"note,omitempty"`
+	// Org, Ask, and Link come from pulse/threads.md: who the person is, what
+	// Merl owes them, and a link to the Gmail thread with the ready draft.
+	Org    string `json:"org,omitempty"`
+	Ask    string `json:"ask,omitempty"`
+	Link   string `json:"link,omitempty"`
 	Status string `json:"status"`
 	Reason string `json:"reason,omitempty"`
 }
@@ -90,6 +95,8 @@ type State struct {
 	Chase       []ChaseItem `json:"chase,omitempty"`
 	ChaseLoaded bool        `json:"chase_loaded,omitempty"`
 	BriefTried  time.Time   `json:"brief_tried,omitempty"`
+	// Enriched is true once today's list got its reasons from the ledger.
+	Enriched bool `json:"enriched,omitempty"`
 	// ContactedRead is when pulse/contacted.md was last read.
 	ContactedRead time.Time `json:"contacted_read,omitempty"`
 	AllDoneSaid   bool      `json:"all_done_said,omitempty"`

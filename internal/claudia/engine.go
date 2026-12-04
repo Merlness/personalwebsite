@@ -11,6 +11,8 @@ import (
 type Button struct {
 	ID    string
 	Label string
+	// URL makes this a link button: it opens the URL and sends no tap.
+	URL string
 	// Style is "primary", "success", "secondary", or "danger".
 	Style string
 }
@@ -127,7 +129,7 @@ func RollDay(st *State, now time.Time) (closed DayScore, rolled bool) {
 	}
 	st.Day = today
 	st.Chase, st.ChaseLoaded, st.BriefTried, st.AllDoneSaid = nil, false, time.Time{}, false
-	st.ContactedRead = time.Time{}
+	st.ContactedRead, st.Enriched = time.Time{}, false
 	st.Workout, st.Money, st.Lines = "", "", false
 	st.Fired = map[string]time.Time{}
 	st.Pending = map[string]Pending{}
@@ -201,8 +203,8 @@ func build(st *State, slot string, book Book) (Outgoing, bool) {
 		b.WriteString(book.Line(st, Claudia, "morning", nil))
 		for i, c := range st.Chase {
 			fmt.Fprintf(&b, "\n%d. **%s**", i+1, c.Name)
-			if c.Note != "" {
-				b.WriteString(": " + clip(c.Note, 140))
+			if r := reason(c, 160); r != "" {
+				b.WriteString(", " + r)
 			}
 		}
 		return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: b.String(), Rows: ChaseRows(st)}, true
@@ -217,7 +219,15 @@ func build(st *State, slot string, book Book) (Outgoing, bool) {
 			names[i] = st.Chase[idx].Name
 		}
 		vars := map[string]string{"open": strconv.Itoa(len(open)), "names": joinNames(names)}
-		return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: book.Line(st, Claudia, slot, vars), Rows: ChaseRows(st)}, true
+		var b strings.Builder
+		b.WriteString(book.Line(st, Claudia, slot, vars))
+		for _, idx := range open {
+			c := st.Chase[idx]
+			if r := reason(c, 110); r != "" {
+				fmt.Fprintf(&b, "\n- **%s**, %s", firstName(c.Name), r)
+			}
+		}
+		return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: b.String(), Rows: ChaseRows(st)}, true
 
 	case SlotWorkoutAsk, SlotWorkoutCheck:
 		if st.Workout != "" {
@@ -252,10 +262,14 @@ func ChaseRows(st *State) [][]Button {
 		}
 		first := firstName(st.Chase[i].Name)
 		idx := strconv.Itoa(i)
-		rows = append(rows, []Button{
+		row := []Button{
 			{ID: "chase:sent:" + idx + ":" + st.Day, Label: clip("Sent: "+first, 80), Style: "success"},
 			{ID: "chase:skip:" + idx + ":" + st.Day, Label: clip("Skip "+first, 80), Style: "secondary"},
-		})
+		}
+		if link := st.Chase[i].Link; link != "" {
+			row = append(row, Button{Label: "Open in Gmail", URL: link})
+		}
+		rows = append(rows, row)
 	}
 	return rows
 }

@@ -123,3 +123,19 @@ func TestModalValue(t *testing.T) {
 		t.Errorf("empty modal = %q", got)
 	}
 }
+
+func TestLinkButtons(t *testing.T) {
+	rows := [][]claudia.Button{{
+		{ID: "chase:sent:0:2026-12-04", Label: "Sent: Taylor", Style: "success"},
+		{Label: "Open draft", URL: "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a1a73a95a428bbe"},
+		{Label: "Bad link", URL: "javascript:alert(1)"},
+	}}
+	got := toComponents(rows)[0].(discordgo.ActionsRow).Components
+	if len(got) != 2 {
+		t.Fatalf("buttons = %d, want 2 (the non-https link is dropped)", len(got))
+	}
+	link := got[1].(discordgo.Button)
+	if link.Style != discordgo.LinkButton || link.CustomID != "" || !strings.HasPrefix(link.URL, "https://mail.google.com/") {
+		t.Errorf("link button = %+v", link)
+	}
+}
