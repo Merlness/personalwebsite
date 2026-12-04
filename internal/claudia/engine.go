@@ -127,6 +127,7 @@ func RollDay(st *State, now time.Time) (closed DayScore, rolled bool) {
 	}
 	st.Day = today
 	st.Chase, st.ChaseLoaded, st.BriefTried, st.AllDoneSaid = nil, false, time.Time{}, false
+	st.ContactedRead = time.Time{}
 	st.Workout, st.Money, st.Lines = "", "", false
 	st.Fired = map[string]time.Time{}
 	st.Pending = map[string]Pending{}

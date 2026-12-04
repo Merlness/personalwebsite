@@ -25,8 +25,12 @@ const (
 	pathMoneyLog       = "pulse/money-log.md"
 	pathDailyLines     = "pulse/daily-lines.md"
 	pathScore          = "pulse/score.md"
-	dirPeople          = "people"
-	dirSouls           = "assistant/souls"
+	// pathContacted is the shared "already handled" list. Any session (a
+	// Claude Code chat, a routine, Merl by hand) appends one line when Merl
+	// reached someone, and the bot stops chasing that person today.
+	pathContacted = "pulse/contacted.md"
+	dirPeople     = "people"
+	dirSouls      = "assistant/souls"
 
 	source = "discord"
 	// maxRaw bounds one stored message. Discord caps a message at 2,000
@@ -302,4 +306,67 @@ func fileScore(ctx context.Context, f Files, d DayScore, now time.Time) error {
 		}
 		return strings.TrimRight(old, "\n") + "\n" + ScoreLine(d) + "\n"
 	})
+}
+
+// Contact is one line of pulse/contacted.md.
+type Contact struct {
+	Name string
+	Note string
+}
+
+// ParseContacted returns the people reached on one Phoenix day. A line is
+// "- YYYY-MM-DD[ HH:MM] | Name | note"; the note is optional, and lines for
+// other days, headings, and prose are ignored.
+func ParseContacted(md, day string) []Contact {
+	var out []Contact
+	for _, line := range strings.Split(md, "\n") {
+		t, ok := strings.CutPrefix(strings.TrimSpace(line), "- ")
+		if !ok {
+			continue
+		}
+		parts := strings.Split(t, "|")
+		if len(parts) < 2 {
+			continue
+		}
+		stamp := strings.TrimSpace(parts[0])
+		if !strings.HasPrefix(stamp, day) {
+			continue
+		}
+		name := strings.TrimSpace(parts[1])
+		if name == "" {
+			continue
+		}
+		c := Contact{Name: name}
+		if len(parts) > 2 {
+			c.Note = strings.TrimSpace(strings.Join(parts[2:], "|"))
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// MatchChase finds the open list entry a name refers to: the same full name,
+// or a lone first name that only one open entry has. -1 means no safe match.
+func MatchChase(chase []ChaseItem, name string) int {
+	slug := Slug(name)
+	if slug == "" {
+		return -1
+	}
+	hit := -1
+	for i, c := range chase {
+		if c.Status != ChaseOpen {
+			continue
+		}
+		cs := Slug(c.Name)
+		if cs == slug {
+			return i
+		}
+		if !strings.Contains(slug, "-") && (cs == slug || strings.HasPrefix(cs, slug+"-")) {
+			if hit != -1 {
+				return -1 // two open people share that first name
+			}
+			hit = i
+		}
+	}
+	return hit
 }

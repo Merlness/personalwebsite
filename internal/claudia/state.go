@@ -90,7 +90,9 @@ type State struct {
 	Chase       []ChaseItem `json:"chase,omitempty"`
 	ChaseLoaded bool        `json:"chase_loaded,omitempty"`
 	BriefTried  time.Time   `json:"brief_tried,omitempty"`
-	AllDoneSaid bool        `json:"all_done_said,omitempty"`
+	// ContactedRead is when pulse/contacted.md was last read.
+	ContactedRead time.Time `json:"contacted_read,omitempty"`
+	AllDoneSaid   bool      `json:"all_done_said,omitempty"`
 
 	Workout string `json:"workout,omitempty"`
 	Money   string `json:"money,omitempty"`

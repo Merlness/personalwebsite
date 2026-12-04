@@ -167,6 +167,8 @@ func (s *Service) Tick(ctx context.Context) {
 		}
 	}
 
+	s.readContacted(ctx, now)
+
 	var due []Outgoing
 	if err := s.withState(func(st *State) {
 		due = Due(st, now, book)
@@ -196,6 +198,48 @@ func (s *Service) Tick(ctx context.Context) {
 			_ = s.withState(func(st *State) { st.Pending[id] = Pending{Kind: o.Pending, Day: st.Day} })
 		}
 	}
+}
+
+// contactedEvery is how often the shared "already handled" list is read.
+const contactedEvery = 5 * time.Minute
+
+// readContacted marks people as sent when another session, a routine, or
+// Merl by hand wrote them into pulse/contacted.md today, so the bot never
+// chases someone who was already reached.
+func (s *Service) readContacted(ctx context.Context, now time.Time) {
+	var due bool
+	_ = s.withState(func(st *State) {
+		due = st.ChaseLoaded && len(st.openChase()) > 0 && now.Sub(st.ContactedRead) >= contactedEvery
+		if due {
+			st.ContactedRead = now
+		}
+	})
+	if !due {
+		return
+	}
+	md, err := s.Files.Get(ctx, pathContacted)
+	if err != nil {
+		if !notFound(err) {
+			log.Printf("claudia: contacted list: %v", err)
+		}
+		return
+	}
+	contacts := ParseContacted(md, dayOf(now))
+	if len(contacts) == 0 {
+		return
+	}
+	_ = s.withState(func(st *State) {
+		for _, c := range contacts {
+			if i := MatchChase(st.Chase, c.Name); i >= 0 {
+				st.Chase[i].Status = ChaseSent
+				st.Chase[i].Reason = clip(strings.TrimSpace("handled elsewhere. "+c.Note), 200)
+				log.Printf("claudia: %s marked sent from the contacted list", st.Chase[i].Name)
+			}
+		}
+		if len(st.openChase()) == 0 {
+			st.AllDoneSaid = true
+		}
+	})
 }
 
 // retryParked files captures that could not reach GitHub earlier.
@@ -370,6 +414,19 @@ func (s *Service) sortAndFile(ctx context.Context, book Book, in In, text string
 			where += " (new)"
 		}
 		s.say(ctx, book, Claudia, "filed", map[string]string{"where": where})
+		if route.Done {
+			// "I emailed Tammy" also answers today's list.
+			var marked string
+			_ = s.withState(func(st *State) {
+				if i := MatchChase(st.Chase, who.Name); i >= 0 {
+					st.Chase[i].Status = ChaseSent
+					marked = st.Chase[i].Name
+				}
+			})
+			if marked != "" {
+				s.say(ctx, book, Claudia, "sent", map[string]string{"name": firstName(marked)})
+			}
+		}
 		if fu := strings.TrimSpace(route.FollowUp); fu != "" {
 			if err := fileInbox(ctx, s.Files, "Follow up with "+who.Name+": "+fu, now); err != nil {
 				log.Printf("claudia: follow-up capture: %v", err)
