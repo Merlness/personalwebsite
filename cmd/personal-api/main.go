@@ -1,13 +1,17 @@
 // personal-api is the Fly.io service behind Merl's organizer PWA: the
 // authenticated GitHub proxy for file reads and writes, plus the /agent
 // endpoint that runs real-time organizer commands through the Anthropic API.
+// It also hosts the Discord assistant (internal/claudia), which needs the
+// machine to stay awake: its schedule runs on a ticker, not on requests.
 package main
 
 import (
 	"cmp"
+	"context"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,6 +20,8 @@ import (
 	"personalwebsite/internal/agent"
 	"personalwebsite/internal/auth"
 	"personalwebsite/internal/captureapi"
+	"personalwebsite/internal/claudia"
+	"personalwebsite/internal/discordbot"
 	"personalwebsite/internal/lifeorg"
 )
 
@@ -44,6 +50,8 @@ func main() {
 		handler = captureapi.NewHandler(cfg)
 	}
 
+	startAssistant(cfg)
+
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "8080")
 	srv := &http.Server{
 		Addr:              addr,
@@ -58,17 +66,75 @@ func main() {
 	log.Fatal(srv.ListenAndServe())
 }
 
-func buildAgent(cfg captureapi.Config) http.Handler {
-	if os.Getenv("ANTHROPIC_API_KEY") == "" {
-		log.Print("WARNING: ANTHROPIC_API_KEY missing; /agent serves 503 until it is set")
-		return agent.Unconfigured()
-	}
-	store := &lifeorg.Client{
+func repoClient(cfg captureapi.Config) *lifeorg.Client {
+	return &lifeorg.Client{
 		Token:  cfg.GitHubToken,
 		Owner:  cfg.Owner,
 		Repo:   cfg.Repo,
 		Branch: cmp.Or(os.Getenv("REPO_BRANCH"), "main"),
 	}
+}
+
+// startAssistant runs the Discord assistant beside the HTTP server. It needs
+// the repo token and a bot token; without either it stays off and the rest
+// of the service is unaffected. The model key is optional: with none, every
+// message still lands in the inbox, unsorted.
+func startAssistant(cfg captureapi.Config) {
+	token := os.Getenv("DISCORD_BOT_TOKEN")
+	if token == "" || cfg.GitHubToken == "" {
+		log.Print("assistant: DISCORD_BOT_TOKEN or GITHUB_TOKEN unset; Discord assistant disabled")
+		return
+	}
+	bot, err := discordbot.New(discordbot.Config{
+		Token:        token,
+		GuildID:      os.Getenv("DISCORD_GUILD_ID"),
+		UserID:       os.Getenv("DISCORD_USER_ID"),
+		CasaChannel:  os.Getenv("DISCORD_CASA_CHANNEL"),
+		ScoreChannel: os.Getenv("DISCORD_SCORE_CHANNEL"),
+	})
+	if err != nil {
+		log.Printf("WARNING: assistant disabled: %v", err)
+		return
+	}
+	svc := &claudia.Service{
+		Files: repoClient(cfg),
+		Store: assistantStore(),
+		Out:   bot,
+	}
+	if os.Getenv("ANTHROPIC_API_KEY") == "" {
+		log.Print("assistant: ANTHROPIC_API_KEY unset; messages go to the inbox unsorted")
+	} else {
+		svc.Sorter = &claudia.ClaudeSorter{
+			Client: anthropic.NewClient(), // reads ANTHROPIC_API_KEY from the environment
+			Model:  cmp.Or(os.Getenv("SORT_MODEL"), claudia.DefaultSortModel),
+		}
+	}
+	bot.Core = svc
+	go bot.Run(context.Background())
+	log.Print("assistant: Discord assistant starting")
+}
+
+// assistantStore keeps the assistant's state on the Fly volume. With no
+// writable volume it falls back to memory, which works until a restart
+// forgets the day's taps; the log says so.
+func assistantStore() claudia.StateStore {
+	path := cmp.Or(os.Getenv("ASSISTANT_STATE"), "/data/claudia-state.json")
+	probe, err := os.CreateTemp(filepath.Dir(path), ".probe-*")
+	if err != nil {
+		log.Printf("WARNING: assistant state is in memory only (%v); mount a volume at %s", err, filepath.Dir(path))
+		return &claudia.MemoryStore{}
+	}
+	probe.Close()
+	os.Remove(probe.Name())
+	return claudia.StateFile{Path: path}
+}
+
+func buildAgent(cfg captureapi.Config) http.Handler {
+	if os.Getenv("ANTHROPIC_API_KEY") == "" {
+		log.Print("WARNING: ANTHROPIC_API_KEY missing; /agent serves 503 until it is set")
+		return agent.Unconfigured()
+	}
+	store := repoClient(cfg)
 	a := &agent.Agent{
 		Client: anthropic.NewClient(), // reads ANTHROPIC_API_KEY from the environment
 		Store:  store,

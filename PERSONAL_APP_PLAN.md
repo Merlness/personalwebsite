@@ -99,6 +99,29 @@ Then implement the winner in templ + Tailwind (public pages + PWA shell inherit 
 ### P6. Cleanup
 - Remove Gemini code path and client-side GitHub-direct mode. Merl revokes the old browser PAT and Gemini key. Rotate nothing else; document the runbook in README.
 
+### P7. Discord assistant: Doña Claudia, Arnold, Newton
+
+**STATUS 2026-12-04: code written on branch `claudia-bot`, tests green, not committed, not deployed.** Merl has not created the bot or set the secrets yet.
+
+One bot in Merl's private Discord server posts as three voices and files what he sends. The core is `internal/claudia` (no Discord in it), the adapter is `internal/discordbot`, and `cmd/personal-api` starts both when `DISCORD_BOT_TOKEN` and `GITHUB_TOKEN` are set. The words each voice says live in `assistant/souls/*.md` in the life-organizer repo; the bot reads them and never writes them.
+
+- **The day (Phoenix time, at most eight messages):** 8:30 the five people from `pulse/daily-brief.md`, 11:00 workout ask, 12:30 / 15:30 / 18:30 chase for whoever is still open, 16:15 money ask, 19:00 workout check, 20:30 the count. Nothing from 9 PM to 7 AM. A message that cannot go out within 90 minutes is dropped, not sent late.
+- **One door:** any message in `#casa` is sorted by one small model call (`claude-haiku-5-5`, structured output) and filed: a person note to `people/<first-last>.md`, a workout to `pulse/workout-capture.md`, food and money to their logs, everything else to `inbox.md` for the morning run. The model only picks the destination; the words filed are Merl's. Screenshots are read by the same call.
+- **Never loses words:** a model failure sends the message to the inbox as written; a GitHub failure parks it on the volume and the next tick files it.
+- **Modes by message:** `hard week`, `job mode 8 to 5`, `founder mode`, `quiet 2h`, `quiet until 3`, `score`.
+- **This changes decision 7.** The assistant runs on a clock, so `fly.personal-api.toml` now keeps one machine awake and mounts a 1 GB volume for state.
+
+Setup, in order:
+
+1. In Discord, make a private server with two text channels, `casa` and `score`.
+2. In the Discord developer portal, make an application with a bot, switch on **Message Content Intent**, and invite the bot to the server with View Channels, Send Messages, Read Message History, and Manage Webhooks.
+3. `fly volumes create claudia_data --size 1 -r lax -a merl-personal-api`
+4. `fly secrets set DISCORD_BOT_TOKEN=... -a merl-personal-api` (plus `GITHUB_TOKEN`, `APP_TOKEN`, and `ANTHROPIC_API_KEY` if they are still unset).
+5. `fly deploy -c fly.personal-api.toml`
+6. Set the server's notifications to All Messages on the phone.
+
+Not built yet: the "help me reach out" draft, calendar proposals from a screenshot, the messages before and after a meeting, the workout block on the calendar, push from the PWA, and sending the Friday page to an accountability partner (it posts to `#score` only).
+
 ## Merl's manual steps (the complete list, ~10 minutes total)
 
 1. **GitHub PAT**: create a fine-grained PAT scoped to `Merlness/life-organizer`, Contents read/write. Then `fly secrets set GITHUB_TOKEN=... -a merl-personal-api`.

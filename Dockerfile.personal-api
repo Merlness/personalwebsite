@@ -5,6 +5,9 @@ RUN go mod download
 COPY cmd/personal-api ./cmd/personal-api
 COPY internal/captureapi ./internal/captureapi
 COPY internal/agent ./internal/agent
+COPY internal/auth ./internal/auth
+COPY internal/claudia ./internal/claudia
+COPY internal/discordbot ./internal/discordbot
 COPY internal/lifeorg ./internal/lifeorg
 RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /personal-api ./cmd/personal-api
 
