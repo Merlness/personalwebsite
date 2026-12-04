@@ -174,5 +174,12 @@ func authorized(cfg Config, r *http.Request) bool {
 	if !ok || cfg.AppToken == "" {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(token), []byte(cfg.AppToken)) == 1
+	return subtle.ConstantTimeCompare([]byte(normalizeToken(token)), []byte(normalizeToken(cfg.AppToken))) == 1
+}
+
+// normalizeToken forgives what a phone keyboard does to a typed token: a
+// capital first letter and stray spaces. App tokens are lowercase letters,
+// digits, and dashes, so nothing that matters is lost.
+func normalizeToken(t string) string {
+	return strings.ToLower(strings.Join(strings.Fields(t), ""))
 }
