@@ -195,8 +195,15 @@ func logRejected(r *http.Request) {
 }
 
 // normalizeToken forgives what a phone keyboard does to a typed token: a
-// capital first letter and stray spaces. App tokens are lowercase letters,
-// digits, and dashes, so nothing that matters is lost.
+// capital first letter, stray spaces, and a dash swapped for a look-alike
+// dash. Only ASCII letters and digits count, lowercased. App tokens carry
+// their strength in those characters; the dashes are only for reading.
 func normalizeToken(t string) string {
-	return strings.ToLower(strings.Join(strings.Fields(t), ""))
+	var b strings.Builder
+	for _, r := range strings.ToLower(t) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

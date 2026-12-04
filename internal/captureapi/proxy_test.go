@@ -243,12 +243,12 @@ func TestTypedTokenForgivesCaseAndSpaces(t *testing.T) {
 		w.Write([]byte(`{"reply":"ok"}`))
 	})
 	h := NewHandler(cfg)
-	for _, typed := range []string{"App-secret", "app-secret ", " APP-SECRET", "app- secret"} {
+	for _, typed := range []string{"App-secret", "app-secret ", " APP-SECRET", "app- secret", "app\u2013secret", "app\u2011secret", "appsecret"} {
 		if w := do(h, http.MethodPost, "/agent", typed, `{"message":"x"}`); w.Code != http.StatusOK {
 			t.Errorf("typed %q: got %d, want 200", typed, w.Code)
 		}
 	}
-	for _, typed := range []string{"app-secre", "app_secret", "app-secret2"} {
+	for _, typed := range []string{"app-secre", "app-secret2", "app-secrat", ""} {
 		if w := do(h, http.MethodPost, "/agent", typed, `{"message":"x"}`); w.Code != http.StatusUnauthorized {
 			t.Errorf("typed %q: got %d, want 401", typed, w.Code)
 		}
