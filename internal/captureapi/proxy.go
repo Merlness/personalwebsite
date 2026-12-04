@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strings"
 )
@@ -78,6 +79,7 @@ func NewHandler(cfg Config) http.Handler {
 func requireAppToken(cfg Config, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(cfg, r) {
+			logRejected(r)
 			http.Error(w, `{"message":"bad app token"}`, http.StatusUnauthorized)
 			return
 		}
@@ -175,6 +177,21 @@ func authorized(cfg Config, r *http.Request) bool {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(normalizeToken(token)), []byte(normalizeToken(cfg.AppToken))) == 1
+}
+
+// logRejected records the shape of a rejected token, never the token: its
+// length and whether it looks like a GitHub token, which tells a typo apart
+// from an app that is still sending its old GitHub key.
+func logRejected(r *http.Request) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	kind := "app-shaped"
+	switch {
+	case !ok:
+		kind = "no bearer header"
+	case strings.HasPrefix(token, "github_pat_") || strings.HasPrefix(token, "ghp_"):
+		kind = "a GitHub token"
+	}
+	log.Printf("auth: rejected %s %s: %s, %d chars after cleanup", r.Method, r.URL.Path, kind, len(normalizeToken(token)))
 }
 
 // normalizeToken forgives what a phone keyboard does to a typed token: a
