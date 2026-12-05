@@ -14,6 +14,7 @@ import { streamAgent, signedIn } from "./agent-client.js";
 import { briefDateToday, parseDailyBrief } from "./daily-brief.js";
 import { parseContacted, contactFor, appendContact, phoenixStamp } from "./contacted.js";
 import { TARGETS, weekScore, moneyLine, appendMoney } from "./score.js";
+import { parseThreads, reachList } from "./threads.js";
 
 // The server pins the repo too (captureapi/proxy.go). Nothing here is a
 // setting any more: one phone, one API, one repo.
@@ -34,7 +35,17 @@ const FILES = {
 const LS = { token: "capture.appToken", queue: "capture.queue", cache: "capture.filecache", workout: "capture.workoutState" };
 const SECTIONS = ["Business", "Personal", "Financial"];
 const PRI_ORDER = { High: 0, Medium: 1, Low: 2 };
-const GMAIL_TODAY = "https://mail.google.com/mail/?authuser=merl@bennusystems.com#search/label%3A%40Today";
+const GMAIL_WEB = "https://mail.google.com/mail/?authuser=merl@bennusystems.com";
+// On Android, an intent link hands the tap to the Gmail app itself. Chrome
+// falls back to the web inbox when the app does not take it. Google offers
+// no supported way to open one thread or draft inside the Android app, so
+// this opens the app; the day's five are starred and labeled @Today there.
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+const GMAIL_APP = IS_ANDROID
+  ? "intent://mail.google.com/mail/#Intent;scheme=https;package=com.google.android.gm;S.browser_fallback_url=" + encodeURIComponent(GMAIL_WEB) + ";end"
+  : GMAIL_WEB;
+const THREADS = "pulse/threads.md";
+const REACH_KEY = "capture.reach";
 
 let token = null;
 let gh = null;
@@ -250,6 +261,13 @@ async function markContact(pick, how, doneMsg) {
   }
   LOADERS[activeTab()]();
 }
+function gmailAppLink(label = "Open the Gmail app") {
+  const a = el("a", "text-link", label);
+  a.href = GMAIL_APP;
+  if (!IS_ANDROID) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  return a;
+}
+
 function personActions(pick) {
   const row = el("div", "actions");
   if (pick.link) {
@@ -427,9 +445,7 @@ function paintToday(offline) {
 
   const links = el("div", "link-row");
   links.appendChild(btn("All tasks", "text-link", () => { taskView = "all"; showTab("tasks"); }));
-  const a = el("a", "text-link", "Open @Today in Gmail");
-  a.href = GMAIL_TODAY; a.target = "_blank"; a.rel = "noopener noreferrer";
-  links.appendChild(a);
+  links.appendChild(gmailAppLink());
   root.appendChild(links);
 }
 function planRow(icon, title, sub, onclick) {
@@ -445,7 +461,7 @@ function planRow(icon, title, sub, onclick) {
 }
 
 // ---------- People ----------
-LOADERS.people = () => withFiles([FILES.brief, FILES.contacted], paintPeople);
+LOADERS.people = () => { refreshReach(); return withFiles([FILES.brief, FILES.contacted], paintPeople); };
 
 function paintPeople(offline) {
   const root = $("tab-people");
@@ -469,10 +485,87 @@ function paintPeople(offline) {
     for (const c of others) root.appendChild(el("div", "log-line", `${c.time} ${c.name}, ${c.note}`));
   }
   const links = el("div", "link-row");
-  const a = el("a", "text-link", "Open @Today in Gmail");
-  a.href = GMAIL_TODAY; a.target = "_blank"; a.rel = "noopener noreferrer";
-  links.appendChild(a);
+  links.appendChild(gmailAppLink());
   root.appendChild(links);
+  root.appendChild(el("p", "muted small", "Open in Gmail goes straight to the thread and its draft. The Gmail app opens on your inbox; the five are starred there."));
+
+  paintReach(root, picks, contacted, d, offline);
+}
+
+// Everyone else Merl owes a reply, and the people who owe him one, from the
+// thread ledger. The ledger is large, so the phone keeps only this parsed
+// copy, never the raw file.
+function loadReach() {
+  try { return JSON.parse(localStorage.getItem(REACH_KEY)) || null; } catch { return null; }
+}
+let reachRequest = null;
+function refreshReach() {
+  if (reachRequest) return;
+  reachRequest = gh.getFile(THREADS)
+    .then((f) => {
+      const t = parseThreads(f.content);
+      localStorage.setItem(REACH_KEY, JSON.stringify({ at: Date.now(), ...t }));
+      if (activeTab() === "people") paintPeople(false);
+    })
+    .catch(() => {})
+    .finally(() => { reachRequest = null; });
+}
+let reachShowAll = false;
+function paintReach(root, picks, contacted, d, offline) {
+  const reach = loadReach();
+  if (!reach) {
+    h2(root, "Everyone else");
+    root.appendChild(el("p", "muted", "Loading the thread ledger…"));
+    return;
+  }
+  const handled = [...picks.map((p) => p.name), ...parseContacted(contacted, d).map((c) => c.name)];
+  const owe = reachList(reach.owe, handled);
+  const shown = reachShowAll ? owe : owe.slice(0, 10);
+  const real = owe.filter((x) => !x.low).length;
+  h2(root, "Everyone else", `${real} real asks · ${owe.length - real} low signal`);
+  root.appendChild(el("p", "muted small", "Real asks first, freshest first. Forwards and mass sends sit at the end."));
+  const list = el("div");
+  for (const x of shown) list.appendChild(reachRow(x, offline));
+  root.appendChild(list);
+  if (owe.length > shown.length) {
+    root.appendChild(btn(`Show all ${owe.length}`, "text-link", () => { reachShowAll = true; paintPeople(offline); }));
+  }
+
+  const owed = reachList(reach.owed, handled);
+  if (owed.length) {
+    const det = el("details", "card");
+    det.style.marginTop = "18px";
+    det.appendChild(el("summary", "", `Waiting on them · ${owed.length}`));
+    det.appendChild(el("p", "muted small", "They owe you a reply. A short nudge counts as reaching out."));
+    for (const x of owed.slice(0, 40)) det.appendChild(reachRow(x, offline));
+    root.appendChild(det);
+  }
+  const age = Math.round((Date.now() - reach.at) / 60000);
+  root.appendChild(el("p", "muted small", `From the thread ledger${age > 60 ? `, read ${Math.round(age / 60)} h ago` : ""}.`));
+}
+function reachRow(x, offline) {
+  const row = el("div", "task");
+  const body = el("div", "task-body");
+  const top = el("div", "ex-top");
+  top.appendChild(el("span", "person-name", x.name));
+  if (x.days !== null) top.appendChild(el("span", "ex-scheme", x.days === 0 ? "today" : `${x.days} d`));
+  body.appendChild(top);
+  if (x.org) body.appendChild(el("div", "muted small", x.org));
+  body.appendChild(el("div", "ex-desc", x.what.length > 160 ? x.what.slice(0, 157) + "…" : x.what));
+  const acts = el("div", "actions");
+  if (x.link) {
+    const a = el("a", "btn", x.draft ? "Open draft ↗" : "Open thread ↗");
+    a.href = x.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+    acts.appendChild(a);
+  }
+  acts.appendChild(btn("I sent it", "btn dark", (b) => {
+    if (offline) { setStatus("Offline. Try again when the network is back.", "err"); return; }
+    b.disabled = true;
+    markContact({ name: x.name }, "sent, tapped Sent in the app", `${x.name.split(" ")[0]} is done. Nice.`);
+  }));
+  body.appendChild(acts);
+  row.appendChild(body);
+  return row;
 }
 
 // ---------- Tasks ----------
