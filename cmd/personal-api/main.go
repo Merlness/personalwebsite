@@ -138,7 +138,7 @@ func buildAgent(cfg captureapi.Config) http.Handler {
 	a := &agent.Agent{
 		Client: anthropic.NewClient(), // reads ANTHROPIC_API_KEY from the environment
 		Store:  store,
-		Model:  cmp.Or(os.Getenv("AGENT_MODEL"), "claude-haiku-4-5"),
+		Model:  cmp.Or(os.Getenv("AGENT_MODEL"), agent.DefaultModel),
 	}
 	return &agent.Handler{Runner: a}
 }

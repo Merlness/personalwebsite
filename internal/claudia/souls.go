@@ -27,7 +27,6 @@ var fallback = map[string]string{
 	"morning":       "Good morning. Here are today's people.",
 	"morning-empty": "Good morning. No list arrived from the morning run today.",
 	"chase-1":       "{open} still open: {names}.",
-	"chase-2":       "{open} still open: {names}.",
 	"chase-3":       "Last call today. {open} still open: {names}.",
 	"sent":          "{name} is marked sent.",
 	"skipped":       "{name} is skipped.",

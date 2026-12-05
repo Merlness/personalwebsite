@@ -133,6 +133,7 @@ func (s *Service) Tick(ctx context.Context) {
 	var closed []DayScore
 	var needBrief bool
 	var parked []string
+	var parkedContacts []ContactLine
 	err := s.withState(func(st *State) {
 		if d, ok := RollDay(st, now); ok {
 			closed = append(closed, d)
@@ -143,6 +144,7 @@ func (s *Service) Tick(ctx context.Context) {
 			st.BriefTried = now
 		}
 		parked = append(parked, st.Unsaved...)
+		parkedContacts = append(parkedContacts, st.UnsavedContacts...)
 	})
 	if err != nil {
 		log.Printf("claudia: tick: %v", err)
@@ -155,6 +157,7 @@ func (s *Service) Tick(ctx context.Context) {
 		}
 	}
 	s.retryParked(ctx, parked, now)
+	s.retryContacts(ctx, parkedContacts)
 
 	if needBrief {
 		md, err := s.Files.Get(ctx, pathBrief)
@@ -252,8 +255,11 @@ func (s *Service) readContacted(ctx context.Context, now time.Time) {
 		for _, c := range contacts {
 			if i := MatchChase(st.Chase, c.Name); i >= 0 {
 				st.Chase[i].Status = ChaseSent
+				if c.Skipped {
+					st.Chase[i].Status = ChaseSkipped
+				}
 				st.Chase[i].Reason = clip(strings.TrimSpace("handled elsewhere. "+c.Note), 200)
-				log.Printf("claudia: %s marked sent from the contacted list", st.Chase[i].Name)
+				log.Printf("claudia: %s marked %s from the contacted list", st.Chase[i].Name, st.Chase[i].Status)
 			}
 		}
 		if len(st.openChase()) == 0 {
@@ -272,6 +278,33 @@ func (s *Service) retryParked(ctx context.Context, parked []string, now time.Tim
 			for i, u := range st.Unsaved {
 				if u == text {
 					st.Unsaved = append(st.Unsaved[:i], st.Unsaved[i+1:]...)
+					break
+				}
+			}
+		})
+	}
+}
+
+// writeContact appends one line to pulse/contacted.md. When GitHub fails,
+// the line waits on the local volume and Tick writes it later; the tap or
+// the message that caused it has already counted.
+func (s *Service) writeContact(ctx context.Context, c ContactLine) {
+	if err := fileContacted(ctx, s.Files, c); err != nil {
+		log.Printf("claudia: contacted line for %s parked: %v", c.Name, err)
+		_ = s.withState(func(st *State) { st.UnsavedContacts = append(st.UnsavedContacts, c) })
+	}
+}
+
+// retryContacts writes contacted lines that could not reach GitHub earlier.
+func (s *Service) retryContacts(ctx context.Context, parked []ContactLine) {
+	for _, c := range parked {
+		if err := fileContacted(ctx, s.Files, c); err != nil {
+			return // still down; keep them all for the next tick
+		}
+		_ = s.withState(func(st *State) {
+			for i, u := range st.UnsavedContacts {
+				if u == c {
+					st.UnsavedContacts = append(st.UnsavedContacts[:i], st.UnsavedContacts[i+1:]...)
 					break
 				}
 			}
@@ -446,6 +479,11 @@ func (s *Service) sortAndFile(ctx context.Context, book Book, in In, text string
 			if marked != "" {
 				s.say(ctx, book, Claudia, "sent", map[string]string{"name": firstName(marked)})
 			}
+			name := who.Name
+			if marked != "" {
+				name = marked
+			}
+			s.writeContact(ctx, NewContactLine(name, "reached, told Claudia", now))
 		}
 		if fu := strings.TrimSpace(route.FollowUp); fu != "" {
 			if err := fileInbox(ctx, s.Files, "Follow up with "+who.Name+": "+fu, now); err != nil {
@@ -583,6 +621,7 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 	var res ButtonResult
 	var workoutNote string
 	var allDone string
+	var contact *ContactLine
 
 	err := s.withState(func(st *State) {
 		if tap.Day != st.Day {
@@ -604,12 +643,18 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 			if tap.Action == "sent" {
 				c.Status = ChaseSent
 				res.Note = book.Line(st, Claudia, "sent", vars)
+				line := NewContactLine(c.Name, "sent, tapped Sent in Discord", now)
+				contact = &line
 			} else {
 				c.Status, c.Reason = ChaseSkipped, reason
 				res.Note = book.Line(st, Claudia, "skipped", vars)
+				how := "skipped"
 				if reason != "" {
 					res.Note += " Reason: " + clip(reason, 200)
+					how += ", " + clip(reason, 200)
 				}
+				line := NewContactLine(c.Name, how, now)
+				contact = &line
 			}
 			res.Rows = ChaseRows(st)
 			if len(st.openChase()) == 0 && !st.AllDoneSaid {
@@ -658,8 +703,11 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 		return ButtonResult{Note: fallback["error"]}
 	}
 
-	if workoutNote != "" || allDone != "" {
+	if workoutNote != "" || allDone != "" || contact != nil {
 		res.After = func(ctx context.Context) {
+			if contact != nil {
+				s.writeContact(ctx, *contact)
+			}
 			if workoutNote != "" {
 				// A tap records attendance only. Minutes, loads, and pain
 				// come from Merl's own reply, never from the bot.

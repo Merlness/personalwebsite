@@ -39,6 +39,23 @@ const (
 	maxRaw = 6000
 )
 
+// ContactLine is one line for pulse/contacted.md, kept with its day and
+// name so a retry can still apply the once-per-person-per-day rule.
+type ContactLine struct {
+	Day  string `json:"day"`
+	Name string `json:"name"`
+	Line string `json:"line"`
+}
+
+// NewContactLine is "- YYYY-MM-DD HH:MM | Full Name | how", in Phoenix time.
+func NewContactLine(name, how string, now time.Time) ContactLine {
+	return ContactLine{
+		Day:  dayOf(now),
+		Name: name,
+		Line: "- " + now.In(Phoenix).Format("2006-01-02 15:04") + " | " + oneLine(name) + " | " + oneLine(how),
+	}
+}
+
 func notFound(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "not found")
 }
@@ -47,17 +64,28 @@ func notFound(err error) bool {
 // passed to edit as an empty string. One retry covers a write that raced
 // another commit to the same file.
 func update(ctx context.Context, f Files, path, message string, edit func(old string) string) error {
+	_, err := updateIf(ctx, f, path, message, func(old string) (string, bool) { return edit(old), true })
+	return err
+}
+
+// updateIf is update with a way out: when edit returns false, nothing is
+// written and wrote is false.
+func updateIf(ctx context.Context, f Files, path, message string, edit func(old string) (string, bool)) (wrote bool, err error) {
 	var last error
 	for range 2 {
 		old, err := f.Get(ctx, path)
 		if err != nil && !notFound(err) {
-			return err
+			return false, err
 		}
-		if last = f.Put(ctx, path, edit(old), message); last == nil {
-			return nil
+		next, ok := edit(old)
+		if !ok {
+			return false, nil
+		}
+		if last = f.Put(ctx, path, next, message); last == nil {
+			return true, nil
 		}
 	}
-	return last
+	return false, last
 }
 
 // oneLine flattens a message to a single line and bounds its length, so it
@@ -309,10 +337,35 @@ func fileScore(ctx context.Context, f Files, d DayScore, now time.Time) error {
 	})
 }
 
-// Contact is one line of pulse/contacted.md.
+// fileContacted appends one line to pulse/contacted.md, at the end of the
+// file (the "## Log" section is last). It writes nothing when that person
+// already has a line for the same day: one receipt per person per day, so a
+// repeat tap, a retry, or a restart never adds a second line.
+func fileContacted(ctx context.Context, f Files, c ContactLine) error {
+	_, err := updateIf(ctx, f, pathContacted, "claudia: contacted "+Slug(c.Name), func(old string) (string, bool) {
+		slug := Slug(c.Name)
+		for _, prev := range ParseContacted(old, c.Day) {
+			if Slug(prev.Name) == slug {
+				return "", false
+			}
+		}
+		if strings.TrimSpace(old) == "" {
+			old = fmt.Sprintf("---\ntags: [contacted, pulse, assistant]\ncreated: %s\n---\n\n# Contacted\n\n## Log\n\n", c.Day)
+		}
+		if !strings.HasSuffix(old, "\n") {
+			old += "\n"
+		}
+		return old + c.Line + "\n", true
+	})
+	return err
+}
+
+// Contact is one line of pulse/contacted.md. Skipped is true when the note
+// starts with "skipped": Merl decided not to reach that person today.
 type Contact struct {
-	Name string
-	Note string
+	Name    string
+	Note    string
+	Skipped bool
 }
 
 // ParseContacted returns the people reached on one Phoenix day. A line is
@@ -340,6 +393,7 @@ func ParseContacted(md, day string) []Contact {
 		c := Contact{Name: name}
 		if len(parts) > 2 {
 			c.Note = strings.TrimSpace(strings.Join(parts[2:], "|"))
+			c.Skipped = strings.HasPrefix(strings.ToLower(c.Note), "skipped")
 		}
 		out = append(out, c)
 	}

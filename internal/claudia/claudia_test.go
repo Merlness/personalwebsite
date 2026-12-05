@@ -217,8 +217,8 @@ func TestSlotsJobModeKeepsWorkHoursClear(t *testing.T) {
 	if slots[len(slots)-1].ID != SlotNight {
 		t.Errorf("last slot = %+v, want night", slots[len(slots)-1])
 	}
-	if len(Slots(Mode{Kind: ModeFounder})) != 8 {
-		t.Errorf("founder day should hold eight messages")
+	if len(Slots(Mode{Kind: ModeFounder})) != 7 {
+		t.Errorf("founder day should hold seven messages")
 	}
 }
 
@@ -382,21 +382,26 @@ func TestStaleButtonsAreRejected(t *testing.T) {
 func TestAllDoneIsSaidOnce(t *testing.T) {
 	f := newFixture(t)
 	f.tickAt(8, 31)
-	var afters int
+	before := len(f.out.sent)
 	for i := range 5 {
 		res := f.svc.HandleButton(context.Background(), fmt.Sprintf("chase:sent:%d:2026-12-04", i), "m1")
 		if res.After != nil {
-			afters++
 			res.After(context.Background())
 		}
 	}
-	if afters != 1 {
-		t.Fatalf("all-done fired %d times, want 1", afters)
+	var allDone int
+	for _, o := range f.out.sent[before:] {
+		if o.Text == fallback["all-done"] {
+			allDone++
+		}
+	}
+	if allDone != 1 {
+		t.Fatalf("all-done fired %d times, want 1", allDone)
 	}
 	// Every later chase slot stays silent.
-	before := len(f.out.sent)
+	before = len(f.out.sent)
 	f.tickAt(12, 30)
-	f.tickAt(15, 30)
+	f.tickAt(18, 30)
 	for _, o := range f.out.sent[before:] {
 		if strings.HasPrefix(o.Slot, "chase") {
 			t.Errorf("chase sent with nobody open")

@@ -116,6 +116,9 @@ type State struct {
 	// Unsaved holds captures whose file write failed. Tick files them to the
 	// inbox once GitHub answers again, so an outage never loses Merl's words.
 	Unsaved []string `json:"unsaved,omitempty"`
+	// UnsavedContacts holds pulse/contacted.md lines whose write failed. Tick
+	// writes them once GitHub answers again; the tap itself already counted.
+	UnsavedContacts []ContactLine `json:"unsaved_contacts,omitempty"`
 
 	History []DayScore `json:"history,omitempty"`
 }

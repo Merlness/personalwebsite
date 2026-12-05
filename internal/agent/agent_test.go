@@ -79,7 +79,7 @@ func fakeAnthropic(t *testing.T, responses []string) *httptest.Server {
 }
 
 const toolUseResponse = `{
-  "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-4-5",
+  "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
   "stop_reason": "tool_use",
   "content": [
     {"type": "tool_use", "id": "toolu_1", "name": "write_file",
@@ -89,7 +89,7 @@ const toolUseResponse = `{
 }`
 
 const doneResponse = `{
-  "id": "msg_2", "type": "message", "role": "assistant", "model": "claude-haiku-4-5",
+  "id": "msg_2", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
   "stop_reason": "end_turn",
   "content": [{"type": "text", "text": "Swapped today to upper body in pulse/today-workout.md."}],
   "usage": {"input_tokens": 10, "output_tokens": 10}
@@ -123,7 +123,7 @@ func TestRunExecutesWriteToolAndReturnsReply(t *testing.T) {
 }
 
 const badWriteResponse = `{
-  "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-4-5",
+  "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
   "stop_reason": "tool_use",
   "content": [
     {"type": "tool_use", "id": "toolu_1", "name": "write_file",
@@ -193,7 +193,7 @@ func sseAnthropic(t *testing.T, calls [][]string) *httptest.Server {
 // One streamed turn that calls write_file, then one that just talks.
 func sseToolUseTurn() []string {
 	return []string{
-		`{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-4-5","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":0}}}`,
+		`{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":0}}}`,
 		`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
 		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Swapping it now."}}`,
 		`{"type":"content_block_stop","index":0}`,
@@ -207,7 +207,7 @@ func sseToolUseTurn() []string {
 
 func sseFinalTurn() []string {
 	return []string{
-		`{"type":"message_start","message":{"id":"msg_2","type":"message","role":"assistant","model":"claude-haiku-4-5","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":0}}}`,
+		`{"type":"message_start","message":{"id":"msg_2","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":0}}}`,
 		`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
 		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Done, "}}`,
 		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"upper body today."}}`,
@@ -286,5 +286,28 @@ func TestStreamAnnouncesStepBeforeWrite(t *testing.T) {
 	}
 	if len(order) != 2 || order[0] != EventStep || order[1] != EventWritten {
 		t.Fatalf("event order = %v", order)
+	}
+}
+
+func TestDefaultModelIsTheCurrentHaiku(t *testing.T) {
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&gotBody)
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(doneResponse))
+	}))
+	defer srv.Close()
+	if _, _, err := newTestAgent(srv.URL, &fakeStore{files: map[string]string{}}).Run(context.Background(), nil, "hi"); err != nil {
+		t.Fatal(err)
+	}
+	if gotBody["model"] != "claude-haiku-5-5" || DefaultModel != "claude-haiku-5-5" {
+		t.Errorf("model = %v", gotBody["model"])
+	}
+	// Claude Haiku 5.5 rejects non-default sampling values, a thinking
+	// budget, and an assistant prefill; the agent sends none of them.
+	for _, banned := range []string{"temperature", "top_p", "top_k", "thinking", "tool_choice"} {
+		if _, ok := gotBody[banned]; ok {
+			t.Errorf("request carries %q", banned)
+		}
 	}
 }

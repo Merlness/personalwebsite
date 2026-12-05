@@ -59,23 +59,21 @@ const (
 	SlotMorning      = "morning"
 	SlotWorkoutAsk   = "workout-ask"
 	SlotChase1       = "chase-1"
-	SlotChase2       = "chase-2"
 	SlotMoneyAsk     = "money-ask"
 	SlotChase3       = "chase-3"
 	SlotWorkoutCheck = "workout-check"
 	SlotNight        = "night"
 )
 
-// Slots is the day's schedule: eight messages at most. In job mode nothing
-// lands inside work hours; the afternoon messages move to after work and the
-// middle chase is dropped so the evening does not turn into a pile.
+// Slots is the day's schedule: seven messages at most, with two chases on
+// the list (12:30 and 18:30), not three. In job mode nothing lands inside
+// work hours; the afternoon messages move to after work.
 func Slots(m Mode) []Slot {
 	if m.Kind != ModeJob {
 		return []Slot{
 			{SlotMorning, 8*60 + 30},
 			{SlotWorkoutAsk, 11 * 60},
 			{SlotChase1, 12*60 + 30},
-			{SlotChase2, 15*60 + 30},
 			{SlotMoneyAsk, 16*60 + 15},
 			{SlotChase3, 18*60 + 30},
 			{SlotWorkoutCheck, 19 * 60},
@@ -209,7 +207,7 @@ func build(st *State, slot string, book Book) (Outgoing, bool) {
 		}
 		return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: b.String(), Rows: ChaseRows(st)}, true
 
-	case SlotChase1, SlotChase2, SlotChase3:
+	case SlotChase1, SlotChase3:
 		open := st.openChase()
 		if len(open) == 0 {
 			return Outgoing{}, false

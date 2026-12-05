@@ -37,7 +37,8 @@ func apiReply(stop string, blocks string) string {
 }
 
 func TestClaudeSorterRequestAndReply(t *testing.T) {
-	// The answer comes after a thinking block, as the current models send it.
+	// Read by type: even with thinking off, the answer is found by block
+	// type, never by position.
 	answer := `{\"kind\":\"person\",\"person\":\"Jesse Huston\",\"text\":\"Jesse asks about the 18th\",\"follow_up\":\"\",\"done\":false}`
 	sorter, got := sorterAgainst(t, apiReply("end_turn",
 		`{"type":"thinking","thinking":"","signature":"sig"},{"type":"text","text":"`+answer+`"}`))
@@ -66,9 +67,17 @@ func TestClaudeSorterRequestAndReply(t *testing.T) {
 	if format["type"] != "json_schema" || schema["additionalProperties"] != false {
 		t.Errorf("output format = %v", format)
 	}
-	// Nothing the current small model rejects: no sampling knobs, no
-	// thinking budget, no forced tool.
-	for _, banned := range []string{"temperature", "top_p", "top_k", "thinking", "tool_choice"} {
+	// A fixed-shape answer needs no reasoning: thinking off, a small cap.
+	// Claude Haiku 5.5 accepts "disabled" at effort low, medium, or high.
+	if req["max_tokens"] != float64(200) {
+		t.Errorf("max_tokens = %v, want 200", req["max_tokens"])
+	}
+	if th, _ := req["thinking"].(map[string]any); th["type"] != "disabled" || len(th) != 1 {
+		t.Errorf("thinking = %v, want {type: disabled}", req["thinking"])
+	}
+	// Nothing the current small model rejects: no sampling knobs, no forced
+	// tool.
+	for _, banned := range []string{"temperature", "top_p", "top_k", "tool_choice"} {
 		if _, ok := req[banned]; ok {
 			t.Errorf("request carries %q", banned)
 		}

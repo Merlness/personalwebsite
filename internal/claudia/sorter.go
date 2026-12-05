@@ -107,11 +107,14 @@ func (c *ClaudeSorter) Sort(ctx context.Context, text string, images []Image) (R
 	}
 	resp, err := c.Client.Messages.New(ctx, anthropic.MessageNewParams{
 		Model: anthropic.Model(model),
-		// Thinking counts toward this cap, so it is far above the few dozen
-		// tokens the answer itself needs.
-		MaxTokens: 2000,
-		System:    []anthropic.TextBlockParam{{Text: sortPrompt}},
-		Messages:  []anthropic.MessageParam{{Role: anthropic.MessageParamRoleUser, Content: content}},
+		// The answer is five short fields. With thinking off nothing else
+		// counts toward this cap, so 200 leaves room for a screenshot summary.
+		MaxTokens: 200,
+		// Claude Haiku 5.5 thinks by default; "disabled" is accepted at
+		// effort low, medium, or high. A classification does not need it.
+		Thinking: anthropic.ThinkingConfigParamUnion{OfDisabled: &anthropic.ThinkingConfigDisabledParam{}},
+		System:   []anthropic.TextBlockParam{{Text: sortPrompt}},
+		Messages: []anthropic.MessageParam{{Role: anthropic.MessageParamRoleUser, Content: content}},
 		OutputConfig: anthropic.OutputConfigParam{
 			Effort: anthropic.OutputConfigEffortLow,
 			Format: anthropic.JSONOutputFormatParam{Schema: sortSchema},
@@ -123,7 +126,7 @@ func (c *ClaudeSorter) Sort(ctx context.Context, text string, images []Image) (R
 	if resp.StopReason != anthropic.StopReasonEndTurn {
 		return Route{}, fmt.Errorf("sort: stopped with %q", resp.StopReason)
 	}
-	// Read by type: the response can open with thinking blocks.
+	// Read by type, never by position.
 	var raw strings.Builder
 	for _, block := range resp.Content {
 		if t, ok := block.AsAny().(anthropic.TextBlock); ok {

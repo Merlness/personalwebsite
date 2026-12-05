@@ -17,6 +17,10 @@ import (
 
 const maxIterations = 8
 
+// DefaultModel is the current small Claude model. It thinks adaptively by
+// default, and that thinking counts toward MaxTokens.
+const DefaultModel = "claude-haiku-5-5"
+
 // FileStore is the storage seam; lifeorg.Client is the real implementation.
 type FileStore interface {
 	Get(ctx context.Context, path string) (string, error)
@@ -165,7 +169,7 @@ func (a *Agent) model() anthropic.Model {
 	if a.Model != "" {
 		return anthropic.Model(a.Model)
 	}
-	return anthropic.Model("claude-haiku-4-5")
+	return anthropic.Model(DefaultModel)
 }
 
 func textMessage(role anthropic.MessageParamRole, text string) anthropic.MessageParam {
