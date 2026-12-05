@@ -110,6 +110,11 @@ type State struct {
 	WorkoutPlan string `json:"workout_plan,omitempty"`
 	MoneyAction string `json:"money_action,omitempty"`
 
+	// NowSkipped holds the keys Merl put off with "Not now" on a "now" card:
+	// workout, money, or a task key. The ladder leaves them out until the
+	// day rolls. A state file from before this field loads with none.
+	NowSkipped []string `json:"now_skipped,omitempty"`
+
 	// Fired maps a slot id to when it was sent (or dropped) today.
 	Fired map[string]time.Time `json:"fired,omitempty"`
 	// Rotation counts uses of each voice/kind so lines rotate instead of repeat.
@@ -140,6 +145,16 @@ func (s *State) openChase() []int {
 		}
 	}
 	return out
+}
+
+// firstOpen is the index of the first person still open on today's list.
+func (s *State) firstOpen() (int, bool) {
+	for i, c := range s.Chase {
+		if c.Status == ChaseOpen {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 func (s *State) today() DayScore {

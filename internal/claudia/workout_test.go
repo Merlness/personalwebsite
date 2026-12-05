@@ -84,11 +84,13 @@ func TestMorningListCarriesTheBriefLink(t *testing.T) {
 	f := planFixture(t)
 	f.tickAt(8, 31)
 	rows := f.out.last().Rows
-	if len(rows[0]) != 3 || rows[0][2].URL != gmailTammy {
-		t.Errorf("Tammy's row = %+v", rows[0])
+	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][2].URL != gmailTammy {
+		t.Errorf("Tammy's row = %+v", rows)
 	}
-	if len(rows[1]) != 2 {
-		t.Errorf("Taylor's row has a link it should not: %+v", rows[1])
+	// Taylor comes next. Her link was not Gmail, so her row has no link.
+	res := f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
+	if len(res.Rows) != 1 || len(res.Rows[0]) != 2 {
+		t.Errorf("Taylor's row has a link it should not: %+v", res.Rows)
 	}
 }
 

@@ -179,6 +179,14 @@ func TestParseCommand(t *testing.T) {
 		{"founder mode", CmdFounder},
 		{"score", CmdScore},
 		{"wake", CmdWake},
+		{"now", CmdNow},
+		{"Now.", CmdNow},
+		{"next", CmdNow},
+		{"what now", CmdNow},
+		{"What now?", CmdNow},
+		{"whats next", CmdNow},
+		{"what's next", CmdNow},
+		{"What’s next?", CmdNow},
 	}
 	for _, tt := range tests {
 		got, ok := ParseCommand(tt.in, now)
@@ -206,7 +214,7 @@ func TestParseCommand(t *testing.T) {
 		t.Errorf("quiet until 3 = %v, %v", q.Until, ok)
 	}
 
-	for _, s := range []string{"I had a hard week at work", "quiet", "job mode", "met Tammy today"} {
+	for _, s := range []string{"I had a hard week at work", "quiet", "job mode", "met Tammy today", "now what do I tell Tammy", "next week I call Logan"} {
 		if _, ok := ParseCommand(s, now); ok {
 			t.Errorf("ParseCommand(%q) matched, want a normal message", s)
 		}
@@ -256,11 +264,20 @@ func TestDayFlow(t *testing.T) {
 		t.Fatalf("morning: sent %d, want 1", len(f.out.sent))
 	}
 	morning := f.out.last()
-	if morning.Voice != Claudia || !strings.Contains(morning.Text, "**Tammy Abernethy**") || len(morning.Rows) != 5 {
-		t.Fatalf("morning = %+v", morning)
+	if morning.Voice != Claudia || len(morning.Rows) != 1 {
+		t.Fatalf("morning = %+v, want one row for one person", morning)
 	}
-	if morning.Rows[0][0].ID != "chase:sent:0:2026-12-04" {
-		t.Errorf("first button id = %q", morning.Rows[0][0].ID)
+	wantMorning := fallback["morning"] + "\n1 of 5: **Tammy Abernethy**, new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day."
+	if morning.Text != wantMorning {
+		t.Errorf("morning text:\n got %q\nwant %q", morning.Text, wantMorning)
+	}
+	for _, other := range []string{"Taylor", "Melissa", "Logan", "Solinsky"} {
+		if strings.Contains(morning.Text, other) {
+			t.Errorf("the morning message names %s; it must show one person only:\n%s", other, morning.Text)
+		}
+	}
+	if morning.Rows[0][0].ID != "chase:sent:0:2026-12-04" || morning.Rows[0][1].ID != "chase:skip:0:2026-12-04" {
+		t.Errorf("first row = %+v", morning.Rows[0])
 	}
 
 	// The same tick again sends nothing: a slot fires once.
@@ -270,20 +287,35 @@ func TestDayFlow(t *testing.T) {
 	}
 
 	// Sent on Tammy, Skip with a reason on Logan.
+	// The note keeps the sent line and adds the next person; the buttons
+	// become that person's single row.
 	res := f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
-	if res.Note == "" || len(res.Rows) != 4 {
-		t.Fatalf("sent tap = %+v", res)
+	if want := "Tammy is marked sent.\nNext, 2 of 5: **Taylor Wellman**, draft re-confirmed accurate, 30 days."; res.Note != want {
+		t.Fatalf("sent note:\n got %q\nwant %q", res.Note, want)
+	}
+	if len(res.Rows) != 1 || res.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
+		t.Fatalf("rows after the sent tap = %+v, want Taylor's row only", res.Rows)
 	}
 	if res := f.svc.HandleButton(context.Background(), "chase:skip:3:2026-12-04", "m1"); !res.AskReason {
 		t.Fatalf("skip tap should ask for a reason, got %+v", res)
 	}
 	res = f.svc.HandleSkip(context.Background(), "chase:skip:3:2026-12-04", "he already called me")
-	if !strings.Contains(res.Note, "he already called me") || len(res.Rows) != 3 {
-		t.Fatalf("skip = %+v", res)
+	// Logan was skipped out of order (a button on an older message), so the
+	// next person is still Taylor.
+	if want := "Logan is skipped. Reason: he already called me\nNext, 2 of 5: **Taylor Wellman**, draft re-confirmed accurate, 30 days."; res.Note != want {
+		t.Fatalf("skip note:\n got %q\nwant %q", res.Note, want)
 	}
-	// A second tap on an answered name changes nothing.
-	if res := f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1"); !strings.Contains(res.Note, "already answered") {
+	if len(res.Rows) != 1 || res.Rows[0][1].ID != "chase:skip:1:2026-12-04" {
+		t.Fatalf("rows after the skip = %+v, want Taylor's row only", res.Rows)
+	}
+	// A second tap on an answered name changes nothing, and the message
+	// moves on to the person who is next.
+	res = f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
+	if !strings.Contains(res.Note, "already answered") || !strings.Contains(res.Note, "\nNext, 2 of 5: **Taylor Wellman**") || len(res.Rows) != 1 {
 		t.Errorf("repeat tap = %+v", res)
+	}
+	if res := f.svc.HandleButton(context.Background(), "chase:skip:3:2026-12-04", "m1"); res.AskReason || !strings.Contains(res.Note, "Logan is already answered.\nNext, 2 of 5: **Taylor Wellman**") || len(res.Rows) != 1 {
+		t.Errorf("repeat skip tap = %+v", res)
 	}
 
 	f.tickAt(11, 0)
@@ -311,11 +343,16 @@ func TestDayFlow(t *testing.T) {
 
 	f.tickAt(12, 30)
 	chase := f.out.last()
-	if chase.Voice != Claudia || len(chase.Rows) != 3 || !strings.Contains(chase.Text, "Taylor Wellman") {
-		t.Fatalf("chase-1 = %+v", chase)
+	if chase.Voice != Claudia || len(chase.Rows) != 1 || chase.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
+		t.Fatalf("chase-1 = %+v, want Taylor's row only", chase)
 	}
-	if strings.Contains(chase.Text, "Tammy") || strings.Contains(chase.Text, "Logan") {
-		t.Errorf("chase-1 names an answered person: %q", chase.Text)
+	if want := "3 still open.\nNext: **Taylor Wellman**, draft re-confirmed accurate, 30 days."; chase.Text != want {
+		t.Errorf("chase-1 text:\n got %q\nwant %q", chase.Text, want)
+	}
+	for _, other := range []string{"Tammy", "Logan", "Melissa", "Solinsky"} {
+		if strings.Contains(chase.Text, other) {
+			t.Errorf("chase-1 names %s; it must show the next person only: %q", other, chase.Text)
+		}
 	}
 
 	// The 7 PM workout check is skipped, because he already answered.
@@ -408,6 +445,12 @@ func TestAllDoneIsSaidOnce(t *testing.T) {
 		res := f.svc.HandleButton(context.Background(), fmt.Sprintf("chase:sent:%d:2026-12-04", i), "m1")
 		if res.After != nil {
 			res.After(context.Background())
+		}
+		switch {
+		case i < 4 && (len(res.Rows) != 1 || !strings.Contains(res.Note, fmt.Sprintf("\nNext, %d of 5: **", i+2))):
+			t.Errorf("tap %d = %+v, want the next person and one row", i, res)
+		case i == 4 && (len(res.Rows) != 0 || strings.Contains(res.Note, "Next")):
+			t.Errorf("the last tap = %+v, want no next person and no buttons", res)
 		}
 	}
 	var allDone int

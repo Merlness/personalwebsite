@@ -60,8 +60,12 @@ func TestContactedListStopsTheChase(t *testing.T) {
 	if strings.Contains(chase.Text, "Tammy") || strings.Contains(chase.Text, "Logan") {
 		t.Errorf("chase names people already handled elsewhere: %q", chase.Text)
 	}
-	if len(chase.Rows) != 3 {
-		t.Errorf("buttons = %d rows, want 3", len(chase.Rows))
+	// One row, for the first person still open: Taylor.
+	if len(chase.Rows) != 1 || chase.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
+		t.Errorf("rows = %+v, want Taylor's row only", chase.Rows)
+	}
+	if !strings.Contains(chase.Text, "\nNext: **Taylor Wellman**") {
+		t.Errorf("chase text = %q", chase.Text)
 	}
 	st := f.state(t)
 	if st.Chase[0].Status != ChaseSent || !strings.Contains(st.Chase[0].Reason, "emailed from Claude Code") {

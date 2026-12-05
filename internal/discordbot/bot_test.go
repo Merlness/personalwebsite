@@ -1,6 +1,7 @@
 package discordbot
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -64,6 +65,62 @@ func TestWithNote(t *testing.T) {
 	}
 	if !strings.HasSuffix(got, "\n> Saved.") {
 		t.Errorf("the note was cut off: %q", got[len(got)-20:])
+	}
+}
+
+func TestWithNoteKeepsTheNextPersonOnItsOwnLine(t *testing.T) {
+	got := withNote("Good morning.\n1 of 5: **Tammy Abernethy**, tour dates", "Tammy is marked sent.\nNext, 2 of 5: **Taylor Wellman**, her recording")
+	want := "Good morning.\n1 of 5: **Tammy Abernethy**, tour dates\n> Tammy is marked sent.\n> Next, 2 of 5: **Taylor Wellman**, her recording"
+	if got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+func TestFiveTapsStayUnderTheLimit(t *testing.T) {
+	// The worst case: every reason at its 300-character cap, and a skip
+	// reason of 200 characters on every tap.
+	reason := strings.Repeat("r", 300)
+	head := "Good morning. One person at a time. Here is the first.\n1 of 5: **Person One Longname**, " + reason
+	content := head
+	var note string
+	for tap := 1; tap <= 5; tap++ {
+		note = fmt.Sprintf("Person %d is skipped. Reason: %s", tap, strings.Repeat("s", 200))
+		if tap < 5 {
+			note += fmt.Sprintf("\nNext, %d of 5: **Person %d Longname**, %s", tap+1, tap+1, reason)
+		}
+		content = withNote(content, note)
+		if n := len([]rune(content)); n > maxContent {
+			t.Fatalf("after tap %d the message is %d characters, over Discord's limit", tap, n)
+		}
+		// The message's own text and the newest note are whole.
+		if !strings.HasPrefix(content, head+"\n> ") {
+			t.Fatalf("after tap %d the message lost its own text:\n%s", tap, content)
+		}
+		if !strings.HasSuffix(content, "\n> "+strings.ReplaceAll(note, "\n", "\n> ")) {
+			t.Fatalf("after tap %d the newest note is cut:\n%s", tap, content)
+		}
+	}
+	// The oldest notes made room, as whole lines: nothing is cut mid-line.
+	if strings.Contains(content, "Person 1 is skipped") || strings.Contains(content, "…") {
+		t.Errorf("the oldest note should be gone and no line cut:\n%s", content)
+	}
+	if !strings.Contains(content, "\n> Person 4 is skipped.") {
+		t.Errorf("a recent note was dropped while there was room:\n%s", content)
+	}
+
+	// Short notes all stay.
+	content = "Morning.\n1 of 5: **A**"
+	for tap := 1; tap <= 5; tap++ {
+		content = withNote(content, fmt.Sprintf("Tap %d.\nNext person %d", tap, tap+1))
+	}
+	if strings.Count(content, "\n> ") != 10 {
+		t.Errorf("short notes were dropped:\n%s", content)
+	}
+
+	// A message with no notes to drop still gives up its tail, not the note.
+	got := withNote(strings.Repeat("x", maxContent), "Saved.\nNext: someone")
+	if n := len([]rune(got)); n > maxContent || !strings.HasSuffix(got, "\n> Saved.\n> Next: someone") {
+		t.Errorf("length %d, tail %q", n, got[len(got)-30:])
 	}
 }
 

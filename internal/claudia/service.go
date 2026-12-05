@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -574,6 +575,7 @@ func (s *Service) sortAndFile(ctx context.Context, book Book, in In, text string
 const helpText = "Send me anything: a note about a person, a workout, what you ate, a money action, a task, or a screenshot. I file it.\n" +
 	"Modes: `hard week`, `end hard week`, `job mode 8 to 5`, `founder mode`.\n" +
 	"Quiet: `quiet 2h`, `quiet until 3`, `wake`.\n" +
+	"One thing to do: `now`.\n" +
 	"Count: `score`."
 
 func (s *Service) applyCommand(ctx context.Context, book Book, cmd Command, now time.Time) {
@@ -605,14 +607,39 @@ func (s *Service) applyCommand(ctx context.Context, book Book, cmd Command, now 
 		var text string
 		_ = s.withState(func(st *State) { text = ScoreText(st) })
 		s.send(ctx, Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: text}, book)
+	case CmdNow:
+		s.sendNow(ctx, book, now)
 	case CmdHelp:
 		s.send(ctx, Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: helpText}, book)
 	}
 }
 
+// sendNow answers "now" with exactly one thing to do. It reads tasks.md on
+// demand; when that read fails, the ladder runs with no tasks, so Merl
+// still gets an answer.
+func (s *Service) sendNow(ctx context.Context, book Book, now time.Time) {
+	var tasks []Task
+	if md, err := s.Files.Get(ctx, pathTasks); err != nil {
+		log.Printf("claudia: now: tasks: %v", err)
+	} else {
+		tasks = ParseTasks(md)
+	}
+	var card NowCard
+	if err := s.withState(func(st *State) { card = Now(st, now, tasks) }); err != nil {
+		log.Printf("claudia: now: %v", err)
+		s.send(ctx, Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: fallback["error"]}, book)
+		return
+	}
+	o := card.Outgoing()
+	if id := s.send(ctx, o, book); id != "" && o.Pending != "" {
+		_ = s.withState(func(st *State) { st.Pending[id] = Pending{Kind: o.Pending, Day: st.Day} })
+	}
+}
+
 // ButtonResult is how a tapped message changes.
 type ButtonResult struct {
-	// Note is one line to add under the message's text.
+	// Note goes under the message's text. It is one line, or two when a
+	// tap on a person also names the next one.
 	Note string
 	// Rows replaces the message's buttons. Nil removes them.
 	Rows [][]Button
@@ -638,7 +665,7 @@ func (s *Service) HandleButton(ctx context.Context, id, messageID string) Button
 			case tap.Day != st.Day || tap.Index >= len(st.Chase):
 				res = ButtonResult{Note: staleNote}
 			case st.Chase[tap.Index].Status != ChaseOpen:
-				res = ButtonResult{Note: st.Chase[tap.Index].Name + " is already answered.", Rows: ChaseRows(st)}
+				res = answeredResult(st, tap.Index)
 			default:
 				res = ButtonResult{AskReason: true}
 			}
@@ -665,6 +692,7 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 	var plan string
 	var allDone string
 	var contact *ContactLine
+	var fresh bool
 
 	err := s.withState(func(st *State) {
 		if tap.Day != st.Day {
@@ -679,7 +707,7 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 			}
 			c := &st.Chase[tap.Index]
 			if c.Status != ChaseOpen {
-				res = ButtonResult{Note: c.Name + " is already answered.", Rows: ChaseRows(st)}
+				res = answeredResult(st, tap.Index)
 				return
 			}
 			vars := map[string]string{"name": firstName(c.Name)}
@@ -699,6 +727,9 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 				line := NewContactLine(c.Name, how, now)
 				contact = &line
 			}
+			// The message moves on to the next person: their line goes under
+			// the note, and their row replaces the buttons.
+			res.Note = withNext(st, res.Note)
 			res.Rows = ChaseRows(st)
 			if len(st.openChase()) == 0 && !st.AllDoneSaid {
 				st.AllDoneSaid = true
@@ -742,6 +773,15 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 			} else {
 				res.Note = book.Line(st, Newton, "money-no", nil)
 			}
+
+		case "now":
+			// Not now: the item leaves the ladder until tomorrow, this card
+			// loses its buttons, and a fresh card goes out as a new message.
+			if !slices.Contains(st.NowSkipped, tap.Key) {
+				st.NowSkipped = append(st.NowSkipped, tap.Key)
+			}
+			res.Note = notNowNote
+			fresh = true
 		}
 	})
 	if err != nil {
@@ -749,7 +789,7 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 		return ButtonResult{Note: fallback["error"]}
 	}
 
-	if ledger || allDone != "" || contact != nil {
+	if ledger || allDone != "" || contact != nil || fresh {
 		res.After = func(ctx context.Context) {
 			if contact != nil {
 				s.writeContact(ctx, *contact)
@@ -760,7 +800,26 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 			if allDone != "" {
 				s.send(ctx, Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: allDone}, book)
 			}
+			if fresh {
+				s.sendNow(ctx, book, now)
+			}
 		}
 	}
 	return res
+}
+
+// withNext adds the next open person under a tap's note. With nobody open,
+// the note stays as it is.
+func withNext(st *State, note string) string {
+	if next := nextLine(st); next != "" {
+		return note + "\n" + next
+	}
+	return note
+}
+
+// answeredResult is the answer to a tap on a person who is already sent or
+// skipped. The message shows one person at a time, so it moves on to the
+// person who is open now.
+func answeredResult(st *State, i int) ButtonResult {
+	return ButtonResult{Note: withNext(st, st.Chase[i].Name+" is already answered."), Rows: ChaseRows(st)}
 }

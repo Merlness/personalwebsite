@@ -19,6 +19,7 @@ type Files interface {
 
 const (
 	pathInbox          = "inbox.md"
+	pathTasks          = "tasks.md"
 	pathBrief          = "pulse/daily-brief.md"
 	pathThreads        = "pulse/threads.md"
 	pathWorkoutCapture = "pulse/workout-capture.md"

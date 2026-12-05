@@ -137,6 +137,7 @@ func RollDay(st *State, now time.Time) (closed DayScore, rolled bool) {
 	st.ContactedRead, st.Enriched = time.Time{}, false
 	st.Workout, st.Money, st.Lines = "", "", false
 	st.WorkoutPlan, st.MoneyAction = "", ""
+	st.NowSkipped = nil
 	st.Fired = map[string]time.Time{}
 	st.Pending = map[string]Pending{}
 	st.Calls = 0
@@ -219,15 +220,15 @@ func build(st *State, slot string, book Book, why []string) (Outgoing, bool) {
 		if len(st.Chase) == 0 {
 			return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: book.Line(st, Claudia, "morning-empty", nil)}, true
 		}
-		var b strings.Builder
-		b.WriteString(book.Line(st, Claudia, "morning", nil))
-		for i, c := range st.Chase {
-			fmt.Fprintf(&b, "\n%d. **%s**", i+1, c.Name)
-			if r := reason(c, 160); r != "" {
-				b.WriteString(", " + r)
-			}
+		// One person, not the list: the first one still open. Each tap on
+		// Sent or Skip brings the next.
+		text := book.Line(st, Claudia, "morning", nil)
+		if i, ok := st.firstOpen(); ok {
+			text += "\n" + position(st, i) + ": " + personLine(st.Chase[i])
+		} else {
+			text += fmt.Sprintf("\nAll %d on today's list are already answered.", len(st.Chase))
 		}
-		return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: b.String(), Rows: ChaseRows(st)}, true
+		return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: text, Rows: ChaseRows(st)}, true
 
 	case SlotChase1, SlotChase3:
 		open := st.openChase()
@@ -239,15 +240,8 @@ func build(st *State, slot string, book Book, why []string) (Outgoing, bool) {
 			names[i] = st.Chase[idx].Name
 		}
 		vars := map[string]string{"open": strconv.Itoa(len(open)), "names": joinNames(names)}
-		var b strings.Builder
-		b.WriteString(book.Line(st, Claudia, slot, vars))
-		for _, idx := range open {
-			c := st.Chase[idx]
-			if r := reason(c, 110); r != "" {
-				fmt.Fprintf(&b, "\n- **%s**, %s", firstName(c.Name), r)
-			}
-		}
-		return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: b.String(), Rows: ChaseRows(st)}, true
+		text := book.Line(st, Claudia, slot, vars) + "\nNext: " + personLine(st.Chase[open[0]])
+		return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: text, Rows: ChaseRows(st)}, true
 
 	case SlotWorkoutAsk, SlotWorkoutCheck:
 		if st.Workout != "" {
@@ -263,16 +257,11 @@ func build(st *State, slot string, book Book, why []string) (Outgoing, bool) {
 		if st.Money != "" {
 			return Outgoing{}, false
 		}
-		rows := [][]Button{{
-			{ID: "money:yes:" + st.Day, Label: "Did one", Style: "success"},
-			{ID: "money:no:" + st.Day, Label: "Nothing today", Style: "secondary"},
-			{Label: "Open tasks", URL: tasksURL},
-		}}
 		text := book.Line(st, Newton, "money-ask", nil)
 		if a := strings.TrimSpace(st.MoneyAction); a != "" {
 			text += "\nToday's money action: " + clip(a, 300)
 		}
-		return Outgoing{Voice: Newton, Channel: ChannelCasa, Text: text, Rows: rows, Pending: PendingMoney}, true
+		return Outgoing{Voice: Newton, Channel: ChannelCasa, Text: text, Rows: MoneyRows(st), Pending: PendingMoney}, true
 
 	case SlotNight:
 		text := book.Line(st, Claudia, "night", nil) + "\n" + ScoreText(st) + "\n" + book.Line(st, Claudia, "night-ask", nil)
@@ -281,26 +270,58 @@ func build(st *State, slot string, book Book, why []string) (Outgoing, bool) {
 	return Outgoing{}, false
 }
 
-// ChaseRows is one row per open person: Sent and Skip. Discord allows five
-// rows on a message, which is exactly the daily list.
+// ChaseRows is one row, for the first open person only: Sent, Skip, and the
+// Gmail link when there is one. Merl sees one person at a time, never the
+// list. It is nil when nobody is open.
 func ChaseRows(st *State) [][]Button {
-	var rows [][]Button
-	for _, i := range st.openChase() {
-		if len(rows) == 5 {
-			break
-		}
-		first := firstName(st.Chase[i].Name)
-		idx := strconv.Itoa(i)
-		row := []Button{
-			{ID: "chase:sent:" + idx + ":" + st.Day, Label: clip("Sent: "+first, 80), Style: "success"},
-			{ID: "chase:skip:" + idx + ":" + st.Day, Label: clip("Skip "+first, 80), Style: "secondary"},
-		}
-		if link := st.Chase[i].Link; link != "" {
-			row = append(row, Button{Label: "Open in Gmail", URL: link})
-		}
-		rows = append(rows, row)
+	i, ok := st.firstOpen()
+	if !ok {
+		return nil
 	}
-	return rows
+	first := firstName(st.Chase[i].Name)
+	idx := strconv.Itoa(i)
+	row := []Button{
+		{ID: "chase:sent:" + idx + ":" + st.Day, Label: clip("Sent: "+first, 80), Style: "success"},
+		{ID: "chase:skip:" + idx + ":" + st.Day, Label: clip("Skip "+first, 80), Style: "secondary"},
+	}
+	if link := st.Chase[i].Link; link != "" {
+		row = append(row, Button{Label: "Open in Gmail", URL: link})
+	}
+	return [][]Button{row}
+}
+
+// personLine is one person as a message shows them: "**Full Name**, reason",
+// with the reason cut at 300 characters.
+func personLine(c ChaseItem) string {
+	line := "**" + c.Name + "**"
+	if r := reason(c, 300); r != "" {
+		line += ", " + r
+	}
+	return line
+}
+
+// position is a person's place on today's list, such as "2 of 5".
+func position(st *State, i int) string {
+	return fmt.Sprintf("%d of %d", i+1, len(st.Chase))
+}
+
+// nextLine names the first open person, for the note under a tapped
+// message: "Next, 2 of 5: **Full Name**, reason". Empty when nobody is open.
+func nextLine(st *State) string {
+	i, ok := st.firstOpen()
+	if !ok {
+		return ""
+	}
+	return "Next, " + position(st, i) + ": " + personLine(st.Chase[i])
+}
+
+// MoneyRows is Did one, Nothing today, and a link to the task list.
+func MoneyRows(st *State) [][]Button {
+	return [][]Button{{
+		{ID: "money:yes:" + st.Day, Label: "Did one", Style: "success"},
+		{ID: "money:no:" + st.Day, Label: "Nothing today", Style: "secondary"},
+		{Label: "Open tasks", URL: tasksURL},
+	}}
 }
 
 // WorkoutRows is Done: full, Not today, and a link to the workout card.
@@ -315,15 +336,18 @@ func WorkoutRows(st *State) [][]Button {
 
 // Tap is a parsed button id.
 type Tap struct {
-	Group  string // chase, workout, money
+	Group  string // chase, workout, money, now
 	Action string
 	Index  int
-	Day    string
+	// Key is what a "Not now" tap puts off: workout, money, or a task key.
+	Key string
+	Day string
 }
 
 // ParseTap reads a button id. "workout:short:<day>" still parses, because
 // a message posted before the 15-minute button was removed can still carry
-// it; applyTap answers it without recording anything.
+// it; applyTap answers it without recording anything. "now:skip:<key>:<day>"
+// is the Not now button on a "now" card.
 func ParseTap(id string) (Tap, bool) {
 	p := strings.Split(id, ":")
 	switch {
@@ -337,6 +361,8 @@ func ParseTap(id string) (Tap, bool) {
 		return Tap{Group: "workout", Action: p[1], Day: p[2]}, true
 	case len(p) == 3 && p[0] == "money" && (p[1] == "yes" || p[1] == "no"):
 		return Tap{Group: "money", Action: p[1], Day: p[2]}, true
+	case len(p) == 4 && p[0] == "now" && p[1] == "skip" && nowKeyRE.MatchString(p[2]):
+		return Tap{Group: "now", Action: p[1], Key: p[2], Day: p[3]}, true
 	}
 	return Tap{}, false
 }

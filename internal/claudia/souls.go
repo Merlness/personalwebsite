@@ -24,10 +24,10 @@ var defaultNames = map[Voice]string{
 // or has no entry for it. These keep the bot working; the personality lives
 // in the soul files.
 var fallback = map[string]string{
-	"morning":       "Good morning. Here are today's people.",
+	"morning":       "Good morning. One person at a time. Here is the first.",
 	"morning-empty": "Good morning. No list arrived from the morning run today.",
-	"chase-1":       "{open} still open: {names}.",
-	"chase-3":       "Last call today. {open} still open: {names}.",
+	"chase-1":       "{open} still open.",
+	"chase-3":       "Last call today. {open} still open.",
 	"sent":          "{name} is marked sent.",
 	"skipped":       "{name} is skipped.",
 	"all-done":      "Every name on today's list is answered.",

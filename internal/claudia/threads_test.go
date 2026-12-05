@@ -57,22 +57,42 @@ func TestListShowsTheReasonAndTheDraftButton(t *testing.T) {
 	f.files.files[pathThreads] = ledgerFixture
 	f.tickAt(8, 31)
 
+	// The morning message shows the first person with the ledger's reason.
 	morning := f.out.last()
-	if !strings.Contains(morning.Text, "**Taylor Wellman**, Financial Potion (financial advisory): She wants a \"Tales With Taylor\" recording") {
+	if !strings.HasSuffix(morning.Text, "\n1 of 5: **Tammy Abernethy**, Hope Women's Center: Schedule a tour in January") {
 		t.Errorf("morning text:\n%s", morning.Text)
 	}
-	// Taylor has a draft link; Logan has none and keeps two buttons.
-	taylor, logan := morning.Rows[1], morning.Rows[3]
-	if len(taylor) != 3 || taylor[2].URL == "" || taylor[2].ID != "" {
-		t.Errorf("Taylor's row = %+v", taylor)
-	}
-	if len(logan) != 2 {
-		t.Errorf("Logan's row = %+v", logan)
+	if len(morning.Rows) != 1 || len(morning.Rows[0]) != 3 || morning.Rows[0][2].URL == "" {
+		t.Errorf("Tammy's row = %+v, want Sent, Skip, and the Gmail link", morning.Rows)
 	}
 
+	// Each tap brings the next person, with the reason and the right row.
+	// Taylor has a draft link; Logan has none and keeps two buttons.
+	res := f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
+	if !strings.Contains(res.Note, "\nNext, 2 of 5: **Taylor Wellman**, Financial Potion (financial advisory): She wants a \"Tales With Taylor\" recording") {
+		t.Errorf("note after Tammy:\n%s", res.Note)
+	}
+	if taylor := res.Rows[0]; len(res.Rows) != 1 || len(taylor) != 3 || taylor[2].URL == "" || taylor[2].ID != "" {
+		t.Errorf("Taylor's row = %+v", res.Rows)
+	}
+	f.svc.HandleButton(context.Background(), "chase:sent:1:2026-12-04", "m1")
+	res = f.svc.HandleButton(context.Background(), "chase:sent:2:2026-12-04", "m1")
+	if !strings.Contains(res.Note, "\nNext, 4 of 5: **Logan**, Leviathan Laboratories: Reply about his videos") {
+		t.Errorf("note after Melissa:\n%s", res.Note)
+	}
+	if len(res.Rows) != 1 || len(res.Rows[0]) != 2 {
+		t.Errorf("Logan's row = %+v", res.Rows)
+	}
+	f.svc.HandleButton(context.Background(), "chase:sent:3:2026-12-04", "m1")
+
+	// The chase names the one person left, by full name, with the reason.
 	f.tickAt(12, 30)
-	if chase := f.out.last().Text; !strings.Contains(chase, "\n- **J**, AZ Tech Council awards: His answers about the app") {
-		t.Errorf("chase text:\n%s", chase)
+	chase := f.out.last()
+	if !strings.HasSuffix(chase.Text, "\nNext: **J Solinsky**, AZ Tech Council awards: His answers about the app") {
+		t.Errorf("chase text:\n%s", chase.Text)
+	}
+	if len(chase.Rows) != 1 || chase.Rows[0][0].ID != "chase:sent:4:2026-12-04" {
+		t.Errorf("chase rows = %+v", chase.Rows)
 	}
 }
 

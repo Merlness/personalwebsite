@@ -23,6 +23,7 @@ const (
 	CmdQuiet   = "quiet"
 	CmdWake    = "wake"
 	CmdScore   = "score"
+	CmdNow     = "now"
 	CmdHelp    = "help"
 )
 
@@ -34,11 +35,13 @@ var (
 
 const maxQuiet = 12 * time.Hour
 
-// ParseCommand recognizes the mode and quiet phrases. Anything else is not a
-// command and goes to the sorter.
+// ParseCommand recognizes the mode and quiet phrases, the count, and "now".
+// Anything else is not a command and goes to the sorter.
 func ParseCommand(text string, now time.Time) (Command, bool) {
 	t := strings.ToLower(strings.TrimSpace(text))
-	t = strings.TrimRight(t, ".!")
+	// A phone keyboard types a curly apostrophe, and a question ends in "?".
+	t = strings.ReplaceAll(t, "\u2019", "'")
+	t = strings.TrimRight(t, ".!?")
 	t = strings.Join(strings.Fields(t), " ")
 
 	switch t {
@@ -52,6 +55,8 @@ func ParseCommand(text string, now time.Time) (Command, bool) {
 		return Command{Kind: CmdWake}, true
 	case "score", "status":
 		return Command{Kind: CmdScore}, true
+	case "now", "next", "what now", "whats next", "what's next":
+		return Command{Kind: CmdNow}, true
 	case "help":
 		return Command{Kind: CmdHelp}, true
 	}

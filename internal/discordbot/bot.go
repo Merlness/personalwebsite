@@ -458,18 +458,43 @@ func toComponents(rows [][]claudia.Button) []discordgo.MessageComponent {
 	return out
 }
 
-// withNote adds the answer to a tap under the message it was tapped on, as a
-// quote line, so the message keeps its own text and shows what happened.
+// withNote adds the answer to a tap under the message it was tapped on, as
+// quote lines, so the message keeps its own text and shows what happened. A
+// note of two lines (the answer, then the next person) stays two lines.
+//
+// Each tap adds a note, so a message tapped five times could pass Discord's
+// limit. When it would, the oldest notes go first, one line at a time: the
+// message's own text and the newest note, which names the person the
+// buttons are for, always stay.
 func withNote(content, note string) string {
 	if note == "" {
 		return clip(content, maxContent)
 	}
-	add := "\n> " + strings.ReplaceAll(note, "\n", " ")
+	add := "\n> " + strings.ReplaceAll(strings.TrimSpace(note), "\n", "\n> ")
 	room := maxContent - len([]rune(add))
 	if room < 0 {
 		return clip(note, maxContent)
 	}
+	for len([]rune(content)) > room {
+		shorter, ok := dropOldestNote(content)
+		if !ok {
+			break
+		}
+		content = shorter
+	}
 	return clip(content, room) + add
+}
+
+// dropOldestNote removes the first quote line from a message, which is the
+// oldest note a tap left on it. ok is false when there is none.
+func dropOldestNote(content string) (shorter string, ok bool) {
+	lines := strings.Split(content, "\n")
+	for i, l := range lines {
+		if strings.HasPrefix(l, "> ") {
+			return strings.Join(append(lines[:i:i], lines[i+1:]...), "\n"), true
+		}
+	}
+	return content, false
 }
 
 func clip(s string, n int) string {
