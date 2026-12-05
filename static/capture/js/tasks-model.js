@@ -157,6 +157,61 @@ export function deleteTask(md, line) {
   return serializeTasks(model).replace(/\n{3,}/g, "\n\n");
 }
 
+// ---------- Parked ----------
+// life-organizer/tools/park.mjs moves stale tasks under "## Parked" and adds
+// " | Parked: YYYY-MM-DD from <Section>" to the line. That script owns the
+// marker format; this is the phone's copy of it.
+export const PARKED_RE = / \| Parked: (\d{4}-\d{2}-\d{2}) from ([A-Za-z ]+?)\s*$/;
+
+function addDays(iso, n) {
+  return new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
+}
+
+// Open tasks under "## Parked", newest park first, with the marker split off.
+export function parkedTasks(md) {
+  const s = parseTasks(md).sections.find((x) => x.name === "Parked");
+  if (!s) return [];
+  return s.tasks.filter((t) => !t.done).map((t) => {
+    const m = t.line.match(PARKED_RE);
+    return { ...t, source: t.source.replace(PARKED_RE, ""), parkedOn: m ? m[1] : null, from: m ? m[2] : "Business" };
+  }).sort((a, b) => (a.parkedOn || "") < (b.parkedOn || "") ? 1 : (a.parkedOn || "") > (b.parkedOn || "") ? -1 : 0);
+}
+
+function sectionBefore(model, name, before, intro) {
+  let s = model.sections.find((x) => x.name === name);
+  if (s) return s;
+  s = { name, lines: ["", intro, ""], tasks: [], reviews: [] };
+  const at = model.sections.findIndex((x) => x.name === before);
+  model.sections.splice(at === -1 ? model.sections.length : at, 0, s);
+  return s;
+}
+
+// Bring a parked task back to the section it came from. A task with no date,
+// or a date in the past, would park again on the next run, so coming back
+// means a date: three days from today.
+export function bringBack(md, line, today) {
+  const parsed = parseTasks(`## X\n${line}`).sections[0].tasks[0];
+  if (!parsed) throw new Error("not a task line: " + line);
+  const m = line.match(PARKED_RE);
+  const model = parseTasks(md);
+  removeLine(model, line);
+  const dest = model.sections.find((s) => s.name === (m ? m[2] : "Business")) || findSection(model, "Business");
+  const due = parsed.due && parsed.due >= today ? parsed.due : addDays(today, 3);
+  insertTaskLine(dest, taskToLine({ ...parsed, due, source: parsed.source.replace(PARKED_RE, "") }));
+  return serializeTasks(model).replace(/\n{3,}/g, "\n\n");
+}
+
+// Drop a task for good without deleting it: it moves under "## Dropped".
+export function dropTask(md, line, today) {
+  const model = parseTasks(md);
+  removeLine(model, line);
+  const dest = sectionBefore(model, "Dropped", "Archive", "Dropped by Merl. Kept as a record; nothing reads this section.");
+  let last = dest.lines.length - 1;
+  while (last >= 0 && dest.lines[last].trim() === "") last--;
+  dest.lines.splice(last + 1, 0, `${line.replace(PARKED_RE, "")} | Dropped: ${today}`);
+  return serializeTasks(model).replace(/\n{3,}/g, "\n\n");
+}
+
 const ORDER = { High: 0, Medium: 1, Low: 2 };
 
 export function effectivePriority(task, today) {

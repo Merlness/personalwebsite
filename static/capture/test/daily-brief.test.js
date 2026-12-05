@@ -25,6 +25,7 @@ test("reads only the numbered follow-ups in the morning brief", () => {
     ],
     workout: "",
     money: "",
+    parkedCheck: null,
   });
 });
 
@@ -34,6 +35,7 @@ test("distinguishes an empty brief from a missing or unrecognizable brief", () =
     picks: [],
     workout: "",
     money: "",
+    parkedCheck: null,
   });
   assert.equal(parseDailyBrief("Date: 2026-11-26\n## Questions\n"), null);
   assert.equal(parseDailyBrief("## Today\n"), null);
@@ -72,4 +74,11 @@ test("reads the Gmail link at the end of a pick and the workout and money lines"
   assert.equal(b.picks[1].summary, "draft accurate, 17 days.");
   assert.equal(b.workout, "Day 1, Absolute Force, 45 minutes. Week: 0 of 3 done.");
   assert.equal(b.money, "Send the Ethos invoice.");
+});
+
+test("reads Friday's one parked item to check, and nothing when the section is missing", () => {
+  const md = "Date: 2026-12-11\n\n## Today\n\n1. **A B** — why.\n\n## Parked check\n\n**Old lead.** — He replied on Thursday.\n\n## Questions\n";
+  assert.deepEqual(parseDailyBrief(md).parkedCheck, { title: "Old lead.", why: "He replied on Thursday." });
+  assert.equal(parseDailyBrief("Date: 2026-12-11\n\n## Today\n\n1. **A B** — why.\n").parkedCheck, null);
+  assert.equal(parseDailyBrief("Date: 2026-12-11\n\n## Today\n\n## Parked check\n\nNone this week.\n").parkedCheck, null);
 });

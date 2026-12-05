@@ -30,6 +30,14 @@ function firstLineOf(markdown, name) {
   return "";
 }
 
+// "## Parked check" holds at most one line, written on Fridays:
+// "**<the parked task's bold title>** — what changed." The title is how the
+// app finds the task under "## Parked".
+function parseParkedCheck(line) {
+  const m = line.match(/^(?:[-*]\s+)?\*\*(.+?)\*\*\s*(?:[—–-]\s*)?(.*)$/);
+  return m ? { title: m[1].trim(), why: m[2].trim() } : null;
+}
+
 export function parseDailyBrief(markdown) {
   const date = markdown.match(/^Date:\s*(\d{4}-\d{2}-\d{2})\b/m)?.[1];
   const today = markdown.split(/^## Today[ \t]*\r?$/m, 2)[1];
@@ -45,5 +53,11 @@ export function parseDailyBrief(markdown) {
     }
     if (picks.length === 5) break;
   }
-  return { date, picks, workout: firstLineOf(markdown, "Workout"), money: firstLineOf(markdown, "Money") };
+  return {
+    date,
+    picks,
+    workout: firstLineOf(markdown, "Workout"),
+    money: firstLineOf(markdown, "Money"),
+    parkedCheck: parseParkedCheck(firstLineOf(markdown, "Parked check")),
+  };
 }

@@ -5,7 +5,7 @@
 // takes the taps, and the life-organizer repo is the record. The app never
 // pings and never sends anything for Merl.
 
-import { parseTasks, addTask, completeTask, updateTask, deleteTask, effectivePriority } from "./tasks-model.js";
+import { parseTasks, addTask, completeTask, updateTask, deleteTask, effectivePriority, parkedTasks, bringBack, dropTask } from "./tasks-model.js";
 import { buildEntry, insertUnderUnprocessed, insertAllUnderUnprocessed } from "./capture-entry.js";
 import { extractPhoneCard, weekAhead } from "./workout-view.js";
 import { parseWorkoutPlan, parseExercise, dayLabel, buildLedgerEntry, upsertLedgerEntry, weekSessions, loggedOn } from "./workout-log.js";
@@ -13,9 +13,10 @@ import { GitHubClient } from "./github-api.js";
 import { streamAgent, signedIn } from "./agent-client.js";
 import { briefDateToday, parseDailyBrief } from "./daily-brief.js";
 import { parseContacted, contactFor, appendContact, phoenixStamp } from "./contacted.js";
-import { TARGETS, weekScore, moneyLine, appendMoney } from "./score.js";
+import { TARGETS, weekScore, moneyLine, appendMoney, parseMoney } from "./score.js";
 import { parseThreads, reachList } from "./threads.js";
 import { parseDrafts } from "./drafts.js";
+import { ladder, afterLine, taskTitle } from "./now.js";
 
 // The server pins the repo too (captureapi/proxy.go). Nothing here is a
 // setting any more: one phone, one API, one repo.
@@ -34,7 +35,7 @@ const FILES = {
   money: "pulse/money-log.md",
   drafts: "pulse/today-drafts.md",
 };
-const LS = { token: "capture.appToken", queue: "capture.queue", cache: "capture.filecache", workout: "capture.workoutState" };
+const LS = { token: "capture.appToken", queue: "capture.queue", cache: "capture.filecache", workout: "capture.workoutState", notNow: "capture.notnow" };
 const SECTIONS = ["Business", "Personal", "Financial"];
 const PRI_ORDER = { High: 0, Medium: 1, Low: 2 };
 const GMAIL_WEB = "https://mail.google.com/mail/?authuser=merl@bennusystems.com";
@@ -439,72 +440,181 @@ LOADERS.today = () => withFiles(
   paintToday,
 );
 
+// "Not now" hides one move until tomorrow. It lives on this phone only.
+function notNow() {
+  try {
+    const x = JSON.parse(localStorage.getItem(LS.notNow));
+    return x && x.day === today() ? x.keys : [];
+  } catch { return []; }
+}
+function notNowBtn(key) {
+  return btn("Not now", "btn ghost", () => {
+    localStorage.setItem(LS.notNow, JSON.stringify({ day: today(), keys: [...new Set([...notNow(), key])] }));
+    setStatus("Moved to tomorrow", "ok");
+    LOADERS.today();
+  });
+}
+function phoenixMinutes() {
+  const [h, m] = clockNow().split(":").map(Number);
+  return h * 60 + m;
+}
+// Friday's parked item: the brief names it by title, the task file holds it.
+function parkedCheckTask(check, md) {
+  const want = check.title.toLowerCase();
+  const task = parkedTasks(md).find((t) => t.text.toLowerCase().includes(want));
+  return task ? { ...check, task } : null;
+}
+// The day's moves in order. The clock and the files decide; Merl does not.
+function todayMoves() {
+  const b = brief();
+  const d = today();
+  const fresh = !!b && b.date === d;
+  const contacted = text(FILES.contacted);
+  const md = text(FILES.tasks);
+  const wo = workoutInfo();
+  return ladder({
+    today: d,
+    minutes: phoenixMinutes(),
+    openPeople: fresh ? b.picks.filter((p) => !contactFor(contacted, d, p.name)) : [],
+    tasks: openTasks(md),
+    workout: { name: wo.name, loggedToday: wo.loggedToday, week: wo.week },
+    money: { action: fresh && !/^(none|nothing|no money)\b/i.test(b.money) ? b.money : "", loggedToday: parseMoney(text(FILES.money)).some((x) => x.day === d) },
+    parkedCheck: fresh && b.parkedCheck ? parkedCheckTask(b.parkedCheck, md) : null,
+    skipped: notNow(),
+  });
+}
+function dueLabel(due) {
+  const d = today();
+  if (due === d) return "Due today";
+  const days = Math.round((Date.parse(due) - Date.parse(d)) / 86400000);
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(new Date(due + "T12:00:00Z"));
+  if (days === 1) return "Due tomorrow";
+  if (days > 1) return `Due ${name}`;
+  return `Was due ${name}, ${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(due + "T12:00:00Z"))}`;
+}
+async function taskWrite(b, transform, message, okMsg) {
+  b.disabled = true;
+  try {
+    await write(FILES.tasks, transform, message);
+    setStatus(okMsg, "ok");
+  } catch (e) {
+    b.disabled = false;
+    setStatus(e.message, "err");
+  }
+  LOADERS[activeTab()]();
+}
+// One task as one move: the lead phrase big, the rest folded away.
+function taskMove(m, offline) {
+  const t = m.task;
+  const card = el("div", "card mint");
+  card.appendChild(el("div", "eyebrow", dueLabel(t.due)));
+  const title = taskTitle(t.text);
+  card.appendChild(el("div", "person-name", title));
+  const rest = t.text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+  if (rest.length > title.length + 2) {
+    const det = el("details", "draft");
+    det.appendChild(el("summary", "", "Details"));
+    det.appendChild(richText("draft-body", t.text));
+    card.appendChild(det);
+  }
+  const row = el("div", "actions");
+  const url = t.text.match(/https:\/\/[^\s)`\]]+/)?.[0];
+  if (url) {
+    try { row.appendChild(iconLink("arrow", `Open ${new URL(url).hostname.replace(/^www\./, "")}`, url)); } catch { /* not a link */ }
+  }
+  row.appendChild(iconBtn("check", "Done", "btn dark", (b) => {
+    if (offline) { setStatus("Offline. Try again when the network is back.", "err"); return; }
+    taskWrite(b, (c) => completeTask(c, t.line, today()), `task: complete "${t.text.slice(0, 50)}"`, "Done and archived");
+  }));
+  row.appendChild(notNowBtn(m.key));
+  card.appendChild(row);
+  return card;
+}
+function moveCard(m, offline) {
+  if (m.kind === "person") return personCard(m.pick, null, true);
+  if (m.kind === "deadline" || m.kind === "overdue") return taskMove(m, offline);
+  const card = el("div", "card mint");
+  const row = el("div", "actions");
+  if (m.kind === "workout") {
+    card.appendChild(el("div", "person-name", "Train now"));
+    card.appendChild(el("p", "person-why", `${m.workout.name}. About 90 minutes door to door. Week: ${m.workout.week} of 3.`));
+    row.appendChild(btn("Open the workout", "btn dark", () => showTab("workout")));
+    row.appendChild(notNowBtn(m.key));
+  } else if (m.kind === "money") {
+    card.appendChild(el("div", "person-name", "Money move"));
+    card.appendChild(richText("person-why", m.action));
+    row.appendChild(btn("Log it", "btn dark", openMoneySheet));
+    row.appendChild(notNowBtn(m.key));
+  } else if (m.kind === "parked") {
+    const t = m.task;
+    card.appendChild(el("div", "eyebrow", "Parked, and something changed"));
+    card.appendChild(el("div", "person-name", taskTitle(t.text)));
+    if (m.why) card.appendChild(el("p", "person-why", m.why));
+    row.appendChild(btn("Bring back", "btn dark", (b) => taskWrite(b, (c) => bringBack(c, t.line, today()), `task: bring back "${t.text.slice(0, 50)}"`, "Back on the list, due in 3 days")));
+    row.appendChild(notNowBtn(m.key)).textContent = "Keep parked";
+    row.appendChild(btn("Drop", "btn ghost", (b) => {
+      if (!confirm("Drop this one for good? It moves to Dropped. Nothing is deleted.")) return;
+      taskWrite(b, (c) => dropTask(c, t.line, today()), `task: drop "${t.text.slice(0, 50)}"`, "Dropped");
+    }));
+  }
+  card.appendChild(row);
+  return card;
+}
+
 function paintToday(offline) {
   const root = $("tab-today");
   root.replaceChildren();
   const weekday = dateLine().split(",")[0];
-  header(root, dateLine(), `${greeting()},\nMerl.`, `Your ${weekday}, in a few clear moves.`, true);
+  header(root, dateLine(), `${greeting()},\nMerl.`, `Your ${weekday}, one move at a time.`, true);
   offlineNote(root, offline);
 
   const b = brief();
   const d = today();
+  const fresh = !!b && b.date === d;
+  const moves = todayMoves();
+
+  // One move. The clock picks it; Done, Sent, Skip, or Not now brings the next.
+  h2(root, "Now");
+  if (moves.length) {
+    root.appendChild(moveCard(moves[0], offline));
+    const after = afterLine(moves);
+    if (after) root.appendChild(el("p", "muted small", after));
+  } else {
+    const card = el("div", "card mint");
+    card.appendChild(el("p", "person-why", fresh ? "Nothing is owed right now. You are free." : "Today's first move is on its way. The morning run writes the list at 8:00."));
+    root.appendChild(card);
+  }
+
   const contacted = text(FILES.contacted);
   const s = weekScore({ scoreMd: text(FILES.score), contactedMd: contacted, ledgerMd: text(FILES.ledger), moneyMd: text(FILES.money), today: d });
   const month = new Intl.DateTimeFormat("en-US", { timeZone: "America/Phoenix", month: "short" }).format(new Date());
-
   const tiles = el("div", "tiles");
   tiles.appendChild(tile("People today", String(s.peopleToday), TARGETS.peopleDay, "/ 5", () => showTab("people")));
   tiles.appendChild(tile("Workouts", String(s.workoutsWeek), TARGETS.workoutsWeek, "/ 3-4", () => showTab("workout")));
   tiles.appendChild(tile(`${month} money`, money$(s.moneyMonth), TARGETS.moneyMonth, "/ $4k", () => showTab("score")));
   root.appendChild(tiles);
 
-  // One obvious next action: the next person, else the workout, else the
-  // most overdue task.
-  const picks = b ? b.picks : [];
-  const open = picks.filter((p) => !contactFor(contacted, d, p.name));
+  // Everything else is folded away. Nothing in here needs a decision.
   const wo = workoutInfo();
   const due = dueTasks(text(FILES.tasks));
-  h2(root, "Next action", open.length ? `${open.length} open in People` : "");
-  if (open.length) {
-    root.appendChild(personCard(open[0], null, true));
-  } else if (!wo.loggedToday && wo.name) {
-    const card = el("div", "card mint");
-    card.appendChild(el("div", "person-name", "Train today"));
-    card.appendChild(el("p", "person-why", `${wo.name}. About 45 minutes. Week: ${wo.week} of 3.`));
-    const row = el("div", "actions");
-    row.appendChild(btn("Open the workout", "btn dark", () => showTab("workout")));
-    card.appendChild(row);
-    root.appendChild(card);
-  } else if (due.length) {
-    const card = el("div", "card mint");
-    card.appendChild(el("div", "person-name", "Clear this one"));
-    card.appendChild(taskRow(due[0], offline));
-    root.appendChild(card);
-  } else {
-    const card = el("div", "card mint");
-    card.appendChild(el("p", "person-why", picks.length ? "All five reached, the workout is logged, and nothing is due. Go make the family proud." : "Nothing queued yet. The morning run writes the list."));
-    root.appendChild(card);
-  }
-  const note = briefNote(b);
-  if (note) root.appendChild(el("p", "muted small", note));
-
-  h2(root, "On the plan");
+  const more = el("details", "more");
+  more.appendChild(el("summary", "", "More"));
   const plan = el("div");
   if (wo.name) plan.appendChild(planRow("◆", wo.name, wo.loggedToday ? `Logged today · week ${wo.week} of 3` : `Planned session · about 45 min · week ${wo.week} of 3`, () => showTab("workout")));
-  if (b && b.date === d && b.money) plan.appendChild(planRow("$", "Money move", b.money, () => showTab("tasks")));
+  if (fresh && b.money) plan.appendChild(planRow("$", "Money move", b.money, () => showTab("score")));
   plan.appendChild(planRow("◎", "Review the score", "People, training, and money this week", () => showTab("score")));
-  root.appendChild(plan);
-
-  h2(root, "Due today", due.length ? `${due.length} due or overdue` : "");
-  if (!due.length) root.appendChild(el("p", "muted", "Nothing due or overdue."));
-  const list = el("div");
-  for (const t of due.slice(0, 6)) list.appendChild(taskRow(t, offline));
-  root.appendChild(list);
-
+  more.appendChild(plan);
+  if (due.length) {
+    h2(more, "Due or overdue", String(due.length));
+    const list = el("div");
+    for (const t of due.slice(0, 6)) list.appendChild(taskRow(t, offline));
+    more.appendChild(list);
+  }
   const links = el("div", "link-row");
   links.appendChild(btn("All tasks", "text-link", () => { taskView = "all"; showTab("tasks"); }));
   links.appendChild(gmailAppLink());
-  root.appendChild(links);
+  more.appendChild(links);
+  root.appendChild(more);
 }
 function planRow(icon, title, sub, onclick) {
   const r = el("button", "plan-row");
@@ -521,6 +631,7 @@ function planRow(icon, title, sub, onclick) {
 // ---------- People ----------
 LOADERS.people = () => { refreshReach(); return withFiles([FILES.brief, FILES.contacted, FILES.drafts], paintPeople); };
 
+let peopleFocus = null; // a name Merl tapped under "Up next"
 function paintPeople(offline) {
   const root = $("tab-people");
   root.replaceChildren();
@@ -528,14 +639,39 @@ function paintPeople(offline) {
   const d = today();
   const contacted = text(FILES.contacted);
   const picks = b ? b.picks : [];
-  const done = picks.filter((p) => contactFor(contacted, d, p.name)).length;
-  header(root, "Outreach", "People", picks.length ? `${done} of ${picks.length} handled today. Send from Gmail, then tap Sent.` : "The morning run picks five people a day.");
+  const open = picks.filter((p) => !contactFor(contacted, d, p.name));
+  const handled = picks.filter((p) => contactFor(contacted, d, p.name));
+  header(root, "Outreach", "People", picks.length ? `${handled.length} of ${picks.length} handled today. One at a time.` : "The morning run picks five people a day.");
   offlineNote(root, offline);
   const note = briefNote(b);
   if (note) root.appendChild(el("p", "muted small", note));
-  h2(root, "Today's five");
-  const stale = b && b.date !== d;
-  for (const p of picks) root.appendChild(personCard(p, stale ? null : contactFor(contacted, d, p.name)));
+
+  // One person. Sent or Skip brings the next.
+  const focus = open.find((p) => p.name === peopleFocus) || open[0];
+  if (focus) {
+    h2(root, "Now", `${picks.indexOf(focus) + 1} of ${picks.length}`);
+    root.appendChild(personCard(focus, null, true));
+  } else if (picks.length) {
+    const card = el("div", "card mint");
+    card.appendChild(el("p", "person-why", `All ${picks.length} handled today. Nice.`));
+    root.appendChild(card);
+  }
+  const rest = open.filter((p) => p !== focus);
+  if (rest.length) {
+    h2(root, "Up next", String(rest.length));
+    const list = el("div");
+    for (const p of rest) {
+      list.appendChild(planRow(initials(p.name), p.name, p.summary.length > 80 ? p.summary.slice(0, 79).trimEnd() + "…" : p.summary, () => { peopleFocus = p.name; paintPeople(offline); }));
+    }
+    root.appendChild(list);
+  }
+  if (handled.length) {
+    h2(root, "Handled today", String(handled.length));
+    for (const p of handled) {
+      const c = contactFor(contacted, d, p.name);
+      root.appendChild(el("div", "log-line", `${c.skipped ? "Skipped" : "Sent"} ${c.time} · ${p.name}`));
+    }
+  }
 
   const others = parseContacted(contacted, d).filter((c) => !picks.some((p) => p.name.toLowerCase() === c.name.toLowerCase()));
   if (others.length) {
@@ -633,11 +769,12 @@ function paintTasks(offline) {
   const md = text(FILES.tasks);
   const open = openTasks(md);
   const due = dueTasks(md);
-  header(root, "To-do", "Tasks", `${due.length} due or overdue · ${open.length} open`);
+  const parked = parkedTasks(md);
+  header(root, "To-do", "Tasks", `${due.length} due or overdue · ${open.length} open · ${parked.length} parked`);
   offlineNote(root, offline);
 
   const seg = el("div", "seg");
-  for (const [key, label] of [["due", "Due now"], ["all", "All tasks"]]) {
+  for (const [key, label] of [["due", "Due now"], ["all", "All tasks"], ["parked", "Parked"]]) {
     seg.appendChild(btn(label, taskView === key ? "on" : "", () => { taskView = key; paintTasks(offline); }));
   }
   root.appendChild(seg);
@@ -651,6 +788,26 @@ function paintTasks(offline) {
     return;
   }
   const d = today();
+  if (taskView === "parked") {
+    root.appendChild(el("p", "muted", "Parked by rule: no date for 30 days, or more than 14 days overdue. Nothing here needs you. Bring one back only when it is live again; it comes back due in 3 days."));
+    const list = el("div");
+    list.style.marginTop = "10px";
+    for (const t of parked) {
+      const det = el("details", "parked");
+      det.appendChild(el("summary", "", taskTitle(t.text)));
+      det.appendChild(richText("draft-body", t.text));
+      det.appendChild(el("div", "muted small", `${t.parkedOn ? `Parked ${t.parkedOn}` : "Parked earlier"} · from ${t.from}${t.due ? ` · was due ${t.due}` : ""}`));
+      const row = el("div", "actions");
+      row.appendChild(btn("Bring back", "btn dark", (b) => {
+        if (offline) { setStatus("Offline. Try again when the network is back.", "err"); return; }
+        taskWrite(b, (c) => bringBack(c, t.line, d), `task: bring back "${t.text.slice(0, 50)}"`, "Back on the list, due in 3 days");
+      }));
+      det.appendChild(row);
+      list.appendChild(det);
+    }
+    root.appendChild(list);
+    return;
+  }
   for (const name of SECTIONS) {
     const tasks = open.filter((t) => t.section === name).sort((a, b) => {
       const p = PRI_ORDER[effectivePriority(a, d)] - PRI_ORDER[effectivePriority(b, d)];
