@@ -139,7 +139,8 @@ func (f *fixture) state(t *testing.T) *State {
 }
 
 func TestParseBrief(t *testing.T) {
-	date, people := ParseBrief(briefFixture)
+	b := ParseBrief(briefFixture)
+	date, people := b.Date, b.People
 	if date != "2026-12-04" {
 		t.Fatalf("date = %q", date)
 	}
@@ -272,12 +273,12 @@ func TestDayFlow(t *testing.T) {
 	workoutMsg := fmt.Sprintf("m%d", len(f.out.sent))
 	res = f.svc.HandleButton(context.Background(), "workout:full:2026-12-04", workoutMsg)
 	if res.After == nil {
-		t.Fatal("a full-session tap should file a capture after the ack")
+		t.Fatal("a full-session tap should write the ledger after the ack")
 	}
 	res.After(context.Background())
-	cap := f.files.files[pathWorkoutCapture]
-	if !strings.Contains(cap, "Raw: Done. Full session.") || strings.Contains(cap, "Pain") || strings.Contains(cap, "min.") {
-		t.Errorf("workout capture must record attendance only, got:\n%s", cap)
+	ledger := f.files.files[pathWorkoutLedger]
+	if !strings.Contains(ledger, "## 2026-12-04 | Workout\n") || strings.Contains(ledger, "Pain") {
+		t.Errorf("the ledger entry must record attendance only, got:\n%s", ledger)
 	}
 	// His reply to that message carries the numbers and skips the sorter.
 	f.svc.HandleMessage(context.Background(), In{Text: "chest press 130 x 10, hip 2/10", ReplyTo: workoutMsg})
@@ -665,11 +666,11 @@ func TestStreakAndWeek(t *testing.T) {
 		{Day: "2026-11-29", Total: 5, Sent: 5, Workout: "full"}, // Sunday, last week
 		{Day: "2026-11-30", Total: 5, Sent: 3, Workout: "full"},
 		{Day: "2026-12-01", Total: 5, Sent: 1},
-		{Day: "2026-12-02", Total: 5, Sent: 4, Workout: "short"},
+		{Day: "2026-12-02", Total: 5, Sent: 4, Workout: "short"}, // old rule: does not count
 		{Day: "2026-12-03", Total: 2, Sent: 2, Workout: "no"},
 	}
-	if got := WeekWorkouts(st); got != 2 {
-		t.Errorf("week workouts = %d, want 2 (Sunday belongs to last week)", got)
+	if got := WeekWorkouts(st); got != 1 {
+		t.Errorf("week workouts = %d, want 1 (Sunday belongs to last week, short does not count)", got)
 	}
 	// Today is not good yet, so the streak is the run that ended yesterday.
 	if got := Streak(st); got != 2 {
@@ -679,7 +680,7 @@ func TestStreakAndWeek(t *testing.T) {
 	if got := Streak(st); got != 3 {
 		t.Errorf("streak with a good today = %d, want 3", got)
 	}
-	if page := WeekPage(st); !strings.Contains(page, "Week of 2026-11-30, 5 days counted.") || !strings.Contains(page, "Workouts: 2 of 3.") {
+	if page := WeekPage(st); !strings.Contains(page, "Week of 2026-11-30, 5 days counted.") || !strings.Contains(page, "Workouts: 1 of 3.") {
 		t.Errorf("week page:\n%s", page)
 	}
 }

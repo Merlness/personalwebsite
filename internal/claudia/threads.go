@@ -99,7 +99,8 @@ func reason(c ChaseItem, n int) string {
 	return clip(strings.Join(parts, ": "), n)
 }
 
-// Enrich adds the ledger's reason and Gmail link to today's list.
+// Enrich adds the ledger's reason and Gmail link to today's list. A link
+// that came from the brief stays when the ledger has none.
 func Enrich(chase []ChaseItem, threads map[string]ThreadInfo) {
 	for i := range chase {
 		info, ok := threads[Slug(chase[i].Name)]
@@ -108,6 +109,10 @@ func Enrich(chase []ChaseItem, threads map[string]ThreadInfo) {
 		}
 		chase[i].Org = info.Org
 		chase[i].Ask = info.Ask
-		chase[i].Link = GmailLink(info)
+		// The ledger's link opens the draft itself; the brief's link is the
+		// fallback when the ledger has no thread id.
+		if link := GmailLink(info); link != "" {
+			chase[i].Link = link
+		}
 	}
 }

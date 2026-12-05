@@ -22,6 +22,8 @@ const (
 	pathBrief          = "pulse/daily-brief.md"
 	pathThreads        = "pulse/threads.md"
 	pathWorkoutCapture = "pulse/workout-capture.md"
+	pathWorkoutLedger  = "pulse/workout-ledger.md"
+	pathTodayWorkout   = "pulse/today-workout.md"
 	pathFoodLog        = "pulse/food-log.md"
 	pathMoneyLog       = "pulse/money-log.md"
 	pathDailyLines     = "pulse/daily-lines.md"

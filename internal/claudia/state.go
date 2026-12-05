@@ -79,7 +79,7 @@ type DayScore struct {
 	Total   int    `json:"total"`
 	Sent    int    `json:"sent"`
 	Skipped int    `json:"skipped"`
-	Workout string `json:"workout,omitempty"` // "", full, short, no
+	Workout string `json:"workout,omitempty"` // "", full, no; "short" only in old history
 	Money   string `json:"money,omitempty"`   // "", yes, no
 	Lines   bool   `json:"lines,omitempty"`
 	Hard    bool   `json:"hard,omitempty"`
@@ -104,6 +104,11 @@ type State struct {
 	Workout string `json:"workout,omitempty"`
 	Money   string `json:"money,omitempty"`
 	Lines   bool   `json:"lines,omitempty"`
+
+	// WorkoutPlan and MoneyAction are today's "## Workout" and "## Money"
+	// lines from the morning brief. Empty when the brief has neither.
+	WorkoutPlan string `json:"workout_plan,omitempty"`
+	MoneyAction string `json:"money_action,omitempty"`
 
 	// Fired maps a slot id to when it was sent (or dropped) today.
 	Fired map[string]time.Time `json:"fired,omitempty"`

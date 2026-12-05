@@ -163,8 +163,11 @@ func (s *Service) Tick(ctx context.Context) {
 		md, err := s.Files.Get(ctx, pathBrief)
 		if err != nil {
 			log.Printf("claudia: brief: %v", err)
-		} else if date, people := ParseBrief(md); date == dayOf(now) {
-			if err := s.withState(func(st *State) { SetChase(st, people) }); err != nil {
+		} else if b := ParseBrief(md); b.Date == dayOf(now) {
+			if err := s.withState(func(st *State) {
+				SetChase(st, b.People)
+				st.WorkoutPlan, st.MoneyAction = b.Workout, b.Money
+			}); err != nil {
 				log.Printf("claudia: %v", err)
 			}
 		}
@@ -309,6 +312,26 @@ func (s *Service) retryContacts(ctx context.Context, parked []ContactLine) {
 				}
 			}
 		})
+	}
+}
+
+const shortRetiredNote = "Only a full session counts now. Tap Done: full or Not today."
+
+// writeLedger records a full session in pulse/workout-ledger.md. A tap
+// records attendance only: loads and pain come from Merl's reply or the app
+// card, never from the bot. When GitHub fails, the session goes to the
+// parked captures, which reach the inbox once it is back.
+func (s *Service) writeLedger(ctx context.Context, plan string, now time.Time) {
+	label := LedgerLabel(plan, "")
+	if label == "Workout" {
+		if md, err := s.Files.Get(ctx, pathTodayWorkout); err == nil {
+			label = LedgerLabel("", md)
+		}
+	}
+	if err := fileLedger(ctx, s.Files, label, now); err != nil {
+		log.Printf("claudia: workout ledger: %v", err)
+		text := fmt.Sprintf("Workout: %s, full session, Discord tap at %s. The ledger write failed.", label, now.In(Phoenix).Format("2006-01-02 15:04"))
+		_ = s.withState(func(st *State) { st.Unsaved = append(st.Unsaved, text) })
 	}
 }
 
@@ -619,7 +642,8 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 	now := s.now()
 	book := s.loadBook(ctx)
 	var res ButtonResult
-	var workoutNote string
+	var ledger bool
+	var plan string
 	var allDone string
 	var contact *ContactLine
 
@@ -667,18 +691,21 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 				res = ButtonResult{Note: "Already answered today."}
 				return
 			}
+			if tap.Action == "short" {
+				// A button left on a message from before the change. Only
+				// a full session counts, so nothing is recorded and the
+				// message gets the current buttons.
+				res = ButtonResult{Note: shortRetiredNote, Rows: WorkoutRows(st)}
+				return
+			}
 			st.Workout = tap.Action
-			switch tap.Action {
-			case "full":
+			if tap.Action == "full" {
 				res.Note = book.Line(st, Arnold, "workout-done", nil)
-				workoutNote = "Done. Full session."
+				ledger, plan = true, st.WorkoutPlan
 				if messageID != "" {
 					st.Pending[messageID] = Pending{Kind: PendingWorkout, Day: st.Day}
 				}
-			case "short":
-				res.Note = book.Line(st, Arnold, "workout-short", nil)
-				workoutNote = "Done. 15-minute session."
-			default:
+			} else {
 				res.Note = book.Line(st, Arnold, "workout-no", nil)
 			}
 
@@ -703,18 +730,13 @@ func (s *Service) applyTap(ctx context.Context, tap Tap, messageID, reason strin
 		return ButtonResult{Note: fallback["error"]}
 	}
 
-	if workoutNote != "" || allDone != "" || contact != nil {
+	if ledger || allDone != "" || contact != nil {
 		res.After = func(ctx context.Context) {
 			if contact != nil {
 				s.writeContact(ctx, *contact)
 			}
-			if workoutNote != "" {
-				// A tap records attendance only. Minutes, loads, and pain
-				// come from Merl's own reply, never from the bot.
-				if err := fileWorkout(ctx, s.Files, workoutNote, now); err != nil {
-					log.Printf("claudia: workout tap capture: %v", err)
-					_ = s.withState(func(st *State) { st.Unsaved = append(st.Unsaved, "Workout: "+workoutNote) })
-				}
+			if ledger {
+				s.writeLedger(ctx, plan, now)
 			}
 			if allDone != "" {
 				s.send(ctx, Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: allDone}, book)

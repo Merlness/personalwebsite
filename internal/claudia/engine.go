@@ -46,8 +46,6 @@ const (
 	briefWait = 45
 	// jobChaseQuota is how many people the list holds in job mode.
 	jobChaseQuota = 3
-	// WorkoutTarget is the weekly floor Merl set.
-	WorkoutTarget = 3
 )
 
 type Slot struct {
@@ -129,6 +127,7 @@ func RollDay(st *State, now time.Time) (closed DayScore, rolled bool) {
 	st.Chase, st.ChaseLoaded, st.BriefTried, st.AllDoneSaid = nil, false, time.Time{}, false
 	st.ContactedRead, st.Enriched = time.Time{}, false
 	st.Workout, st.Money, st.Lines = "", "", false
+	st.WorkoutPlan, st.MoneyAction = "", ""
 	st.Fired = map[string]time.Time{}
 	st.Pending = map[string]Pending{}
 	st.Calls = 0
@@ -145,7 +144,7 @@ func SetChase(st *State, people []Person) {
 	}
 	st.Chase = st.Chase[:0]
 	for _, p := range people {
-		st.Chase = append(st.Chase, ChaseItem{Name: p.Name, Note: p.Note, Status: ChaseOpen})
+		st.Chase = append(st.Chase, ChaseItem{Name: p.Name, Note: p.Note, Link: p.Link, Status: ChaseOpen})
 	}
 	st.ChaseLoaded = true
 }
@@ -231,7 +230,11 @@ func build(st *State, slot string, book Book) (Outgoing, bool) {
 		if st.Workout != "" {
 			return Outgoing{}, false
 		}
-		return Outgoing{Voice: Arnold, Channel: ChannelCasa, Text: book.Line(st, Arnold, slot, nil), Rows: WorkoutRows(st)}, true
+		text := book.Line(st, Arnold, slot, nil)
+		if slot == SlotWorkoutAsk {
+			text += "\n" + workoutLines(st)
+		}
+		return Outgoing{Voice: Arnold, Channel: ChannelCasa, Text: text, Rows: WorkoutRows(st)}, true
 
 	case SlotMoneyAsk:
 		if st.Money != "" {
@@ -240,8 +243,13 @@ func build(st *State, slot string, book Book) (Outgoing, bool) {
 		rows := [][]Button{{
 			{ID: "money:yes:" + st.Day, Label: "Did one", Style: "success"},
 			{ID: "money:no:" + st.Day, Label: "Nothing today", Style: "secondary"},
+			{Label: "Open tasks", URL: tasksURL},
 		}}
-		return Outgoing{Voice: Newton, Channel: ChannelCasa, Text: book.Line(st, Newton, "money-ask", nil), Rows: rows, Pending: PendingMoney}, true
+		text := book.Line(st, Newton, "money-ask", nil)
+		if a := strings.TrimSpace(st.MoneyAction); a != "" {
+			text += "\nToday's money action: " + clip(a, 300)
+		}
+		return Outgoing{Voice: Newton, Channel: ChannelCasa, Text: text, Rows: rows, Pending: PendingMoney}, true
 
 	case SlotNight:
 		text := book.Line(st, Claudia, "night", nil) + "\n" + ScoreText(st) + "\n" + book.Line(st, Claudia, "night-ask", nil)
@@ -272,11 +280,13 @@ func ChaseRows(st *State) [][]Button {
 	return rows
 }
 
+// WorkoutRows is Done: full, Not today, and a link to the workout card.
+// There is no short-session button: a session that counts is the full one.
 func WorkoutRows(st *State) [][]Button {
 	return [][]Button{{
 		{ID: "workout:full:" + st.Day, Label: "Done: full", Style: "success"},
-		{ID: "workout:short:" + st.Day, Label: "Done: 15 min", Style: "primary"},
 		{ID: "workout:no:" + st.Day, Label: "Not today", Style: "secondary"},
+		{Label: "Open workout card", URL: workoutCardURL},
 	}}
 }
 
@@ -288,6 +298,9 @@ type Tap struct {
 	Day    string
 }
 
+// ParseTap reads a button id. "workout:short:<day>" still parses, because
+// a message posted before the 15-minute button was removed can still carry
+// it; applyTap answers it without recording anything.
 func ParseTap(id string) (Tap, bool) {
 	p := strings.Split(id, ":")
 	switch {
@@ -331,13 +344,14 @@ func ScoreText(st *State) string {
 	case "full":
 		b.WriteString("\nWorkout: full session.")
 	case "short":
-		b.WriteString("\nWorkout: 15-minute session.")
+		// Only state saved before the short button was removed has this.
+		b.WriteString("\nWorkout: short session, not counted.")
 	case "no":
 		b.WriteString("\nWorkout: none today.")
 	default:
 		b.WriteString("\nWorkout: no answer.")
 	}
-	fmt.Fprintf(&b, " Week: %d of %d.", week, WorkoutTarget)
+	fmt.Fprintf(&b, " Week: %d of %d.", week, weekTarget(d.Hard))
 	switch d.Money {
 	case "yes":
 		b.WriteString("\nMoney: one action.")
@@ -352,7 +366,9 @@ func ScoreText(st *State) string {
 	return b.String()
 }
 
-func trained(d DayScore) bool { return d.Workout == "full" || d.Workout == "short" }
+// trained counts full sessions only. An old "short" day in the history
+// still loads, but it does not count toward the week.
+func trained(d DayScore) bool { return d.Workout == "full" }
 
 // goodDay is the streak rule: at least three people reached, or the whole
 // list when it is shorter. In a hard week one person is enough.
@@ -445,7 +461,7 @@ func WeekPage(st *State) string {
 		}
 	}
 	return fmt.Sprintf("Week of %s, %d days counted.\nPeople: %d of %d sent, %d skipped.\nWorkouts: %d of %d.\nMoney actions: %d.\nThree-line check-ins: %d.",
-		start, len(days), sent, total, skipped, sessions, WorkoutTarget, money, lines)
+		start, len(days), sent, total, skipped, sessions, weekTarget(st.hard()), money, lines)
 }
 
 // ScoreLine is the one line a finished day adds to pulse/score.md.
