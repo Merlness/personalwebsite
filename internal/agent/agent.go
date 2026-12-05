@@ -87,6 +87,8 @@ Your tools read and write markdown files in Merl's life-organizer repo. The file
 - drafts/: LinkedIn post drafts and business-card captures.
 
 Rules:
+- To change an existing file, use edit_file: copy the exact text to replace from read_file or search, and send only that text and its replacement. Use write_file only to create a new file.
+- Use search to find where something is (a task, a name, a promise) before reading whole files.
 - Read a file before you edit it, and preserve its existing structure and formatting exactly. Make the smallest edit that does the job.
 - Never delete a file, and never drop content you were not asked to change. Additive and targeted edits only.
 - If the request is ambiguous, do not guess: reply with one short clarifying question instead of writing.
@@ -116,12 +118,38 @@ func toolDefs() []anthropic.ToolUnionParam {
 		},
 		{
 			Name:        "write_file",
-			Description: anthropic.String("Write the full new contents of one file in the organizer repo. Only tasks.md, inbox.md, and files under pulse/ or drafts/ are writable. Always read the file first and send back the complete document with your edit applied."),
+			Description: anthropic.String("Create a new file in the organizer repo with the given contents. Use this only for a new file; to change an existing file, use edit_file. Only tasks.md, inbox.md, and files under pulse/ or drafts/ are writable."),
 			InputSchema: anthropic.ToolInputSchemaParam{Properties: map[string]any{
 				"path":    str("file path to write (required)"),
-				"content": str("the complete new file contents (required)"),
+				"content": str("the complete file contents (required)"),
 				"message": str("short commit message describing the change (required)"),
 			}},
+		},
+		{
+			Name:        "edit_file",
+			Description: anthropic.String("Change part of an existing file: replace old_text with new_text. old_text must appear exactly once in the file, copied exactly, including spaces and line breaks; add surrounding lines if it is not unique. To delete text, send an empty new_text. Only tasks.md, inbox.md, and files under pulse/ or drafts/ are writable."),
+			InputSchema: anthropic.ToolInputSchemaParam{
+				Properties: map[string]any{
+					"path":     str("file path to edit (required)"),
+					"old_text": str("the exact text to replace; it must occur exactly once (required)"),
+					"new_text": str("the replacement text (required)"),
+					"message":  str("short commit message describing the change (required)"),
+				},
+				Required: []string{"path", "old_text", "new_text"},
+			},
+		},
+		{
+			Name: "search",
+			Description: anthropic.String(fmt.Sprintf("Find lines that contain a word or phrase, case-insensitive. Returns \"path:line: text\" for each match, at most %d lines. "+
+				"With no path it searches tasks.md, inbox.md, and the files directly in pulse/. A directory path searches the .md files directly in it (not subfolders); a file path searches that file. "+
+				"At most %d files per search; it says which files it skipped.", searchMaxLines, searchMaxFiles)),
+			InputSchema: anthropic.ToolInputSchemaParam{
+				Properties: map[string]any{
+					"query": str("the word or phrase to find (required)"),
+					"path":  str("optional: a directory such as \"people\" or a file such as \"tasks.md\""),
+				},
+				Required: []string{"query"},
+			},
 		},
 	}
 	out := make([]anthropic.ToolUnionParam, len(tools))
@@ -277,6 +305,8 @@ var stepLabels = map[string]string{
 	"list_dir":   "listing",
 	"read_file":  "reading",
 	"write_file": "writing",
+	"edit_file":  "editing",
+	"search":     "searching",
 }
 
 // stepEvent turns a pending tool call into one short line for the phone.
@@ -338,6 +368,51 @@ func (a *Agent) execTool(ctx context.Context, name string, input []byte, written
 		}
 		*written = append(*written, Written{Path: in.Path, Content: in.Content})
 		return "wrote " + in.Path, false
+	case "edit_file":
+		var in struct {
+			Path    string `json:"path"`
+			OldText string `json:"old_text"`
+			NewText string `json:"new_text"`
+			Message string `json:"message"`
+		}
+		if err := json.Unmarshal(input, &in); err != nil {
+			return "bad input: " + err.Error(), true
+		}
+		if !writable(in.Path) {
+			return "write not allowed: only tasks.md, inbox.md, pulse/, and drafts/ are writable", true
+		}
+		if in.OldText == "" {
+			return "old_text is empty. Copy the exact text to replace from read_file or search.", true
+		}
+		content, err := a.Store.Get(ctx, in.Path)
+		if err != nil {
+			return err.Error(), true
+		}
+		switch n := strings.Count(content, in.OldText); n {
+		case 1:
+		case 0:
+			return "old_text was not found in " + in.Path + ". Read the file and copy the text exactly, including spaces and line breaks.", true
+		default:
+			return fmt.Sprintf("old_text occurs %d times in %s. Add more of the surrounding lines so it matches exactly once.", n, in.Path), true
+		}
+		updated := strings.Replace(content, in.OldText, in.NewText, 1)
+		if in.Message == "" {
+			in.Message = "organizer agent edit"
+		}
+		if err := a.Store.Put(ctx, in.Path, updated, in.Message); err != nil {
+			return err.Error(), true
+		}
+		*written = append(*written, Written{Path: in.Path, Content: updated})
+		return "edited " + in.Path, false
+	case "search":
+		var in struct {
+			Query string `json:"query"`
+			Path  string `json:"path"`
+		}
+		if err := json.Unmarshal(input, &in); err != nil {
+			return "bad input: " + err.Error(), true
+		}
+		return a.search(ctx, in.Query, in.Path)
 	default:
 		return "unknown tool " + name, true
 	}
@@ -351,4 +426,114 @@ func textOf(m *anthropic.Message) string {
 		}
 	}
 	return strings.Join(parts, "\n")
+}
+
+const (
+	// searchMaxLines caps the matching lines one search returns.
+	searchMaxLines = 50
+	// searchMaxFiles caps the files one search reads, since each is a
+	// GitHub call. The model narrows the path when it hits this.
+	searchMaxFiles = 20
+	searchLineMax  = 200
+)
+
+// searchDefault is what a search with no path covers: the task list, the
+// inbox, and the files directly in pulse/.
+var searchDefault = []string{"tasks.md", "inbox.md"}
+
+// search finds lines containing query, case-insensitive, and returns them as
+// "path:line: text". It reads through the same pinned repo client as the
+// other tools and never goes below one directory level.
+func (a *Agent) search(ctx context.Context, query, dir string) (string, bool) {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return "query is empty", true
+	}
+	if !safeRead(dir) {
+		return "path not allowed", true
+	}
+	files, err := a.searchFiles(ctx, dir)
+	if err != nil {
+		return err.Error(), true
+	}
+	var skipped []string
+	if len(files) > searchMaxFiles {
+		files, skipped = files[:searchMaxFiles], files[searchMaxFiles:]
+	}
+
+	var hits, unreadable []string
+	capped := false
+search:
+	for _, f := range files {
+		content, err := a.Store.Get(ctx, f)
+		if err != nil {
+			unreadable = append(unreadable, f)
+			continue
+		}
+		for i, line := range strings.Split(content, "\n") {
+			if !strings.Contains(strings.ToLower(line), q) {
+				continue
+			}
+			if len(hits) == searchMaxLines {
+				capped = true
+				break search
+			}
+			hits = append(hits, fmt.Sprintf("%s:%d: %s", f, i+1, clipRunes(strings.TrimSpace(line), searchLineMax)))
+		}
+	}
+
+	var b strings.Builder
+	if len(hits) == 0 {
+		fmt.Fprintf(&b, "No matches for %q in %d file(s).", query, len(files))
+	} else {
+		fmt.Fprintf(&b, "Matches for %q:\n%s", query, strings.Join(hits, "\n"))
+	}
+	if capped {
+		fmt.Fprintf(&b, "\nStopped at %d matching lines. Use a longer query or a narrower path.", searchMaxLines)
+	}
+	if len(skipped) > 0 {
+		fmt.Fprintf(&b, "\n%d file(s) not searched (limit %d): %s. Pass one as the path to search it.", len(skipped), searchMaxFiles, strings.Join(skipped, ", "))
+	}
+	if len(unreadable) > 0 {
+		fmt.Fprintf(&b, "\nCould not read: %s.", strings.Join(unreadable, ", "))
+	}
+	return b.String(), false
+}
+
+// searchFiles is the file list for one search: the default set, one file,
+// or the .md files directly in one directory.
+func (a *Agent) searchFiles(ctx context.Context, dir string) ([]string, error) {
+	switch {
+	case dir == "":
+		entries, err := a.Store.List(ctx, "pulse")
+		if err != nil {
+			return nil, err
+		}
+		return append(append([]string{}, searchDefault...), mdFiles(entries)...), nil
+	case path.Ext(dir) != "":
+		return []string{dir}, nil
+	}
+	entries, err := a.Store.List(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	return mdFiles(entries), nil
+}
+
+func mdFiles(entries []string) []string {
+	var out []string
+	for _, e := range entries {
+		if strings.HasSuffix(e, ".md") && safeRead(e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func clipRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n-1]) + "…"
 }

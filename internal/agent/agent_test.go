@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"testing"
 
@@ -59,8 +60,32 @@ func (f *fakeStore) Put(_ context.Context, p, content, _ string) error {
 	f.puts = append(f.puts, Written{Path: p, Content: content})
 	return nil
 }
-func (f *fakeStore) List(_ context.Context, _ string) ([]string, error) {
-	return []string{"tasks.md"}, nil
+
+// List returns the direct children of dir, the way lifeorg.Client does:
+// full repo paths, directories with a trailing slash, sorted.
+func (f *fakeStore) List(_ context.Context, dir string) ([]string, error) {
+	prefix := ""
+	if dir != "" {
+		prefix = dir + "/"
+	}
+	seen := map[string]bool{}
+	for p := range f.files {
+		rest, ok := strings.CutPrefix(p, prefix)
+		if !ok {
+			continue
+		}
+		if i := strings.Index(rest, "/"); i >= 0 {
+			seen[prefix+rest[:i]+"/"] = true
+		} else {
+			seen[p] = true
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for p := range seen {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // fakeAnthropic scripts a sequence of Messages API responses.
