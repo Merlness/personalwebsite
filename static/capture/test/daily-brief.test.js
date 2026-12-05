@@ -20,9 +20,11 @@ test("reads only the numbered follow-ups in the morning brief", () => {
   assert.deepEqual(parseDailyBrief(brief), {
     date: "2026-11-26",
     picks: [
-      { name: "Sam Ortiz (Studio)", summary: "confirm the next session, 1 day." },
-      { name: "Taylor Reyes", summary: "follow up on the proposal, 4 days." },
+      { name: "Sam Ortiz (Studio)", summary: "confirm the next session, 1 day.", link: null },
+      { name: "Taylor Reyes", summary: "follow up on the proposal, 4 days.", link: null },
     ],
+    workout: "",
+    money: "",
   });
 });
 
@@ -30,6 +32,8 @@ test("distinguishes an empty brief from a missing or unrecognizable brief", () =
   assert.deepEqual(parseDailyBrief("Date: 2026-11-26\n## Today\nNo picks.\n"), {
     date: "2026-11-26",
     picks: [],
+    workout: "",
+    money: "",
   });
   assert.equal(parseDailyBrief("Date: 2026-11-26\n## Questions\n"), null);
   assert.equal(parseDailyBrief("## Today\n"), null);
@@ -38,4 +42,34 @@ test("distinguishes an empty brief from a missing or unrecognizable brief", () =
 test("the brief date rolls over at midnight in Phoenix", () => {
   assert.equal(briefDateToday(new Date("2026-11-27T06:59:59Z")), "2026-11-26");
   assert.equal(briefDateToday(new Date("2026-11-27T07:00:00Z")), "2026-11-27");
+});
+
+test("reads the Gmail link at the end of a pick and the workout and money lines", () => {
+  const brief = [
+    "Date: 2026-12-05 (Saturday.)",
+    "",
+    "## Today",
+    "",
+    "1. **Tammy Abernethy** — pick a Jan morning for a tour, 1 day. [Gmail](https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a234630ab6c85e0)",
+    "2. **Logan** — draft accurate, 17 days. [link](https://evil.example/x)",
+    "",
+    "## Workout",
+    "",
+    "Day 1, Absolute Force, 45 minutes. Week: 0 of 3 done.",
+    "",
+    "## Money",
+    "Send the Ethos invoice.",
+    "",
+    "## Questions",
+  ].join("\n");
+  const b = parseDailyBrief(brief);
+  assert.deepEqual(b.picks[0], {
+    name: "Tammy Abernethy",
+    summary: "pick a Jan morning for a tour, 1 day.",
+    link: "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a234630ab6c85e0",
+  });
+  assert.equal(b.picks[1].link, null, "only Gmail links are kept");
+  assert.equal(b.picks[1].summary, "draft accurate, 17 days.");
+  assert.equal(b.workout, "Day 1, Absolute Force, 45 minutes. Week: 0 of 3 done.");
+  assert.equal(b.money, "Send the Ethos invoice.");
 });

@@ -4,470 +4,311 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0f0d0a">
-<title>Merl's Organizer</title>
+<meta name="theme-color" content="#fbf7ee">
+<title>Casa</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root {
-    --bg: #0f0d0a;
-    --panel: #191510;
-    --border: #2d2820;
-    --text: #ede8df;
-    --muted: #9a9282;
-    --accent: #f2a33c;
-    --accent-soft: rgba(242, 163, 60, 0.14);
-    --on-accent: #231603;
-    --danger: #e0685c;
-    --ok: #7fcf97;
-    --warn: #e0b35c;
+    color-scheme: light;
+    --paper: #f3efe6;
+    --cream: #fbf7ee;
+    --card: #f7f2e7;
+    --ink: #222b24;
+    --muted: #5d655c;
+    --faint: #8a8f84;
+    --border: #d9d3c4;
+    --forest: #273b30;
+    --mint: #dce8d6;
+    --mint-line: #bfd1b8;
+    --rust: #a1432d;
+    --rust-soft: #f4dfd2;
+    --ok: #3f7a4f;
+    --danger: #a1432d;
+    --serif: Georgia, "Times New Roman", serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--cream); }
   body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
     max-width: 560px;
     margin: 0 auto;
     padding: env(safe-area-inset-top) 0 0;
   }
-  input, textarea, select, button { font-family: inherit; }
-  button { transition: opacity 0.15s, color 0.15s, border-color 0.15s, background 0.15s; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 2px;
-  }
-  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
-  header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 14px 16px 10px;
-  }
-  header h1 { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
-  header .hbtns { display: flex; gap: 4px; }
-  header button { background: none; border: none; color: var(--muted); font-size: 1.3rem; cursor: pointer; padding: 6px; }
-  header button svg { width: 21px; height: 21px; display: block; }
-  /* clears the fixed ask dock and the nav below it */
-  main { flex: 1; overflow-y: auto; padding: 0 16px 170px; }
+  input, textarea, select, button { font: inherit; color: inherit; }
+  button { cursor: pointer; transition: background 0.15s, opacity 0.15s, border-color 0.15s; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  :focus-visible { outline: 3px solid #a55136; outline-offset: 2px; }
+  a { color: inherit; }
   .hidden { display: none !important; }
-  .muted { color: var(--muted); font-size: 0.9rem; }
-  .pad { padding: 10px 4px; }
-  .status { text-align: center; font-size: 0.9rem; color: var(--muted); min-height: 1.3em; padding: 4px 16px; }
+
+  /* header */
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px 6px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-size: 1.2rem; font-weight: 780; letter-spacing: -0.04em; }
+  .mark { width: 26px; height: 26px; border-radius: 8px; background: var(--rust); display: grid; place-items: center; }
+  .mark::before { content: ""; width: 14px; height: 8px; border: 1.5px solid #fff5e3; border-bottom: 0; border-radius: 10px 10px 0 0; margin-top: 3px; }
+  .hbtns { display: flex; gap: 6px; align-items: center; }
+  .pill {
+    border: 1px solid var(--border); background: #eeeadd; border-radius: 20px;
+    min-height: 34px; padding: 0 12px; font-size: 0.75rem; font-weight: 720;
+  }
+  .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: transparent; display: grid; place-items: center; color: var(--muted); }
+  .icon-btn svg { width: 17px; height: 17px; }
+  .status { text-align: center; font-size: 0.85rem; color: var(--muted); min-height: 1.3em; padding: 2px 16px; }
   .status.ok { color: var(--ok); }
   .status.err { color: var(--danger); }
-  .offline-note { color: var(--warn); font-size: 0.85rem; padding: 6px 4px; }
+
+  /* the dock (ask bar + tabs) is about 132px tall */
+  main { padding: 6px 18px calc(env(safe-area-inset-bottom) + 150px); }
+
+  /* type */
+  .eyebrow { font-size: 0.68rem; font-weight: 780; letter-spacing: 0.13em; text-transform: uppercase; color: var(--rust); }
+  .title { font-family: var(--serif); font-weight: 400; font-size: 2.35rem; line-height: 1.04; letter-spacing: -0.02em; margin: 6px 0 6px; }
+  .title.big { font-size: 2.7rem; }
+  .sub { color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+  .h2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.98rem; font-weight: 720; margin: 22px 0 10px; }
+  .h2 .aside { font-size: 0.66rem; font-weight: 760; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
+  .small { font-size: 0.8rem; }
+  .offline-note { color: var(--rust); font-size: 0.82rem; padding: 6px 0; }
+
+  /* cards */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+  .card.mint { background: var(--mint); border-color: var(--mint-line); }
+  .card.done { opacity: 0.6; }
+
+  /* score tiles */
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+  .tile { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: left; }
+  .tile .k { font-size: 0.6rem; font-weight: 780; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .tile .n { font-family: var(--serif); font-size: 1.65rem; margin-top: 4px; }
+  .tile .n small { font-family: system-ui, sans-serif; font-size: 0.72rem; color: var(--muted); }
+  .bar { height: 4px; border-radius: 4px; background: #e3ddcf; margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--forest); border-radius: 4px; }
+
+  /* people */
+  .person { display: flex; gap: 12px; align-items: flex-start; }
+  .avatar { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: #e6e1d3; display: grid; place-items: center; font-size: 0.78rem; font-weight: 760; color: var(--muted); }
+  .card.mint .avatar { background: #c9dbc3; }
+  .person-body { flex: 1; min-width: 0; }
+  .person-name { font-weight: 720; }
+  .person-why { margin-top: 4px; font-size: 0.92rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .tag { font-size: 0.68rem; font-weight: 720; border-radius: 99px; padding: 2px 9px; background: #e6e1d3; color: var(--muted); white-space: nowrap; }
+  .tag.sent { background: #d7e6d2; color: var(--ok); }
+  .tag.skip { background: #ece7da; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .btn {
+    min-height: 40px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--border);
+    background: #fffdf8; font-size: 0.86rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  }
+  .btn.dark { background: var(--forest); border-color: var(--forest); color: #f6f2e8; }
+  .btn.ghost { background: transparent; border-color: transparent; }
+  .btn.wide { width: 100%; justify-content: center; min-height: 50px; font-size: 0.98rem; }
+  .link-row { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+  .text-link { background: none; border: 0; color: var(--rust); font-size: 0.86rem; font-weight: 720; text-decoration: none; padding: 6px 0; }
+
+  /* plan rows on Today */
+  .plan-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); padding: 12px 2px; }
+  .plan-row:last-child { border-bottom: 1px solid var(--border); }
+  .plan-ico { width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; background: #ebe4d5; display: grid; place-items: center; color: var(--rust); font-size: 0.85rem; }
+  .plan-main { flex: 1; min-width: 0; }
+  .plan-main b { display: block; font-size: 0.94rem; font-weight: 700; }
+  .plan-main span { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  .chev { color: var(--faint); }
 
   /* tasks */
-  .section-h { font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); padding: 18px 2px 8px; }
-  .task-row {
-    display: flex; gap: 12px; align-items: flex-start;
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: 12px; padding: 12px; margin-bottom: 8px;
-    transition: opacity 0.25s;
-  }
-  .task-row.fading { opacity: 0.35; }
-  .task-row.review { flex-direction: column; gap: 4px; }
-  .checkbox {
-    width: 26px; height: 26px; flex-shrink: 0; margin-top: 2px;
-    border-radius: 8px; border: 2px solid var(--muted);
-    background: none; cursor: pointer;
-  }
-  .checkbox:active { background: var(--accent); }
-  .task-body { flex: 1; cursor: pointer; }
-  .row-x {
-    width: 30px; height: 30px; flex-shrink: 0; margin-top: 0; padding: 0;
-    border-radius: 50%; border: 1px solid var(--border); background: #2a1515;
-    color: var(--danger); font-size: 1rem; line-height: 1; cursor: pointer;
-  }
-  .card label.check { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text); margin-top: 10px; }
-  .card label.check input { width: auto; margin: 0; }
-  .task-text { font-size: 0.98rem; line-height: 1.45; }
-  .task-meta { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
-  .chip { font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
-  .chip.high { color: #ff9d9d; border-color: #5c2a2a; background: #2a1515; }
-  .chip.medium { color: var(--warn); border-color: #4d3d1f; background: #251d0e; }
-  .due { font-size: 0.78rem; color: var(--muted); }
-  .due.overdue { color: var(--danger); }
-  #fab {
-    position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 124px); z-index: 5;
-    width: 58px; height: 58px; border-radius: 50%;
-    border: none; background: var(--accent); color: var(--on-accent);
-    font-size: 1.9rem; line-height: 1; cursor: pointer;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
-  }
+  .task { display: flex; gap: 12px; align-items: flex-start; padding: 12px 2px; border-top: 1px solid var(--border); transition: opacity 0.25s; }
+  .task:last-child { border-bottom: 1px solid var(--border); }
+  .task.fading { opacity: 0.35; }
+  .box { width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; border: 1.5px solid #9c9a8c; background: #fffdf8; margin-top: 1px; display: grid; place-items: center; }
+  .box.on { background: var(--forest); border-color: var(--forest); }
+  .box.on::after { content: ""; width: 10px; height: 5px; border: 2px solid #f6f2e8; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+  .task-body { flex: 1; min-width: 0; cursor: pointer; }
+  .task-text { font-size: 0.95rem; line-height: 1.42; overflow-wrap: anywhere; }
+  .task-meta { display: flex; gap: 8px; align-items: center; margin-top: 5px; flex-wrap: wrap; font-size: 0.75rem; color: var(--muted); }
+  .chip { font-size: 0.68rem; font-weight: 720; padding: 2px 8px; border-radius: 99px; background: #ebe6da; color: var(--muted); }
+  .chip.high { background: var(--rust-soft); color: var(--rust); }
+  .chip.medium { background: #efe6c9; color: #7a5a14; }
+  .due.overdue { color: var(--rust); font-weight: 700; }
+  .seg { display: flex; gap: 6px; margin: 14px 0 4px; }
+  .seg button { flex: 1; min-height: 36px; border-radius: 9px; border: 1px solid var(--border); background: transparent; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+  .seg button.on { background: var(--forest); border-color: var(--forest); color: #f6f2e8; }
+  .section-h { font-size: 0.66rem; font-weight: 780; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin: 18px 0 4px; }
 
   /* workout */
-  .card-body {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    padding: 14px; white-space: pre-wrap; font-size: 0.92rem; line-height: 1.55;
+  .wo-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .wo-head b { font-size: 1rem; }
+  .wo-group { font-size: 0.9rem; font-weight: 720; margin-bottom: 4px; }
+  .ex { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid rgba(0,0,0,0.07); }
+  .ex:first-of-type { border-top: 0; }
+  .ex-main { flex: 1; min-width: 0; }
+  .ex-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .ex-name { font-weight: 650; font-size: 0.93rem; }
+  .ex-scheme { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+  .ex-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.4; margin-top: 3px; }
+  .ex.done .ex-name { text-decoration: line-through; color: var(--muted); }
+  .load { margin-top: 6px; font-size: 0.74rem; font-weight: 720; border: 1px dashed #b9b3a3; background: #fffdf8; border-radius: 99px; padding: 3px 10px; }
+  .load.set { border-style: solid; border-color: var(--forest); }
+  details.card summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+  details.card[open] summary { margin-bottom: 8px; }
+  .pre { white-space: pre-wrap; font-size: 0.85rem; line-height: 1.5; color: var(--muted); }
+  .field label { display: block; font-size: 0.78rem; font-weight: 700; margin: 10px 0 4px; }
+  .field input, .field textarea, .field select {
+    width: 100%; padding: 11px; border-radius: 9px; border: 1px solid var(--border); background: #fffdf8; font-size: 0.95rem;
   }
-  .week-row {
-    display: flex; gap: 10px; align-items: center;
-    background: var(--panel); border: 1px solid var(--border);
-    border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; font-size: 0.92rem;
-  }
-  .week-date { color: var(--muted); width: 84px; flex-shrink: 0; }
+  .field textarea { min-height: 70px; resize: vertical; }
+  .row3 { display: flex; gap: 8px; }
+  .row3 .field { flex: 1; }
+  .week-row { display: flex; gap: 10px; align-items: center; padding: 10px 2px; border-top: 1px solid var(--border); font-size: 0.88rem; }
+  .week-date { color: var(--muted); width: 82px; flex-shrink: 0; }
   .week-name { flex: 1; }
-  .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
-  .badge.done { color: var(--ok); border-color: #1f4d33; }
-  .badge.planned { color: var(--accent); }
   .week-row.done .week-name { color: var(--muted); text-decoration: line-through; }
 
-  /* inline row actions + workout card */
-  .mini-btn {
-    font-size: 0.78rem; padding: 4px 10px; border-radius: 99px;
-    border: 1px solid var(--border); background: #241e15; color: var(--accent); cursor: pointer;
-  }
-  .checkbox.checked { background: var(--accent); border-color: var(--accent); }
-  .wo-item.done .task-text { color: var(--muted); text-decoration: line-through; }
-  .wo-group { font-size: 0.82rem; color: var(--accent); padding: 14px 2px 6px; }
-  .adj-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
-  .adj-chip {
-    padding: 8px 14px; border-radius: 99px; border: 1px solid var(--border);
-    background: var(--panel); color: var(--muted); cursor: pointer; font-size: 0.9rem;
-  }
-  .adj-chip.active { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
-  .wo-form { margin-top: 8px; }
-  .wo-3 { display: flex; gap: 8px; }
-  .wo-field { flex: 1; margin-bottom: 10px; }
-  .wo-field label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
-  .wo-field input, .wo-field textarea {
-    width: 100%; padding: 10px; border-radius: 8px;
-    border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 0.95rem;
-  }
-  .wo-field textarea { min-height: 70px; resize: vertical; }
-  .wo-log {
-    width: 100%; padding: 16px 0; border-radius: 12px; border: none;
-    background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 700; cursor: pointer; margin: 4px 0 20px;
-  }
+  /* score */
+  .big-num { display: flex; justify-content: space-between; align-items: baseline; }
+  .big-num .n { font-family: var(--serif); font-size: 2.2rem; }
+  .big-num .of { color: var(--muted); font-size: 0.85rem; }
+  .log-line { font-size: 0.85rem; padding: 8px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 
-  .controls { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
-  header button.install {
-    font-size: 0.82rem; color: var(--on-accent); background: var(--accent);
-    border-radius: 99px; padding: 6px 12px; font-weight: 700;
-  }
-
-  /* today card: what the app answers before you touch anything */
-  .today {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-    padding: 4px 14px; margin: 14px 0 4px;
-  }
-  .today-row {
-    display: flex; align-items: center; gap: 10px;
-    padding: 11px 0; border-bottom: 1px solid var(--border);
-    width: 100%; background: none; border-left: none; border-right: none; border-top: none;
-    color: var(--text); font-size: 0.95rem; text-align: left; cursor: pointer;
-  }
-  .today-row:last-child { border-bottom: none; }
-  .today-row .k { color: var(--muted); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; width: 74px; flex-shrink: 0; }
-  .today-row .v { flex: 1; }
-  .today-row .v.dim { color: var(--muted); }
-
-  /* follow-ups from the morning brief */
-  .follow-ups { padding: 14px; }
-  .follow-ups h2 { font-size: 1rem; margin-bottom: 4px; }
-  .follow-ups ul { list-style: none; margin: 10px 0 0; }
-  .follow-ups li { border-top: 1px solid var(--border); padding: 9px 0; overflow-wrap: anywhere; }
-  .follow-ups li p { margin-top: 3px; }
-  .follow-ups a {
-    display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px;
-    color: var(--accent); font-size: 0.9rem; font-weight: 600;
-  }
-
-  /* linkedin */
-  .photo-btn {
-    padding: 18px 16px; border-radius: 14px; border: 1px solid var(--border);
-    background: var(--panel); color: var(--text); font-size: 0.95rem; cursor: pointer;
-  }
-  #liNote { width: 100%; min-height: 140px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-size: 1.02rem; line-height: 1.5; padding: 14px; resize: none; }
-  #liNote:focus { outline: none; border-color: var(--accent); }
-  #liSave { flex: 1; padding: 18px 0; border-radius: 14px; border: none; background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 700; cursor: pointer; }
-  #liSave:disabled { opacity: 0.4; }
-  #liThumbs { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  #liThumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
-  .thumb-wrap { position: relative; }
-  .thumb-x { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--border); background: #2a1515; color: var(--danger); font-size: 0.8rem; cursor: pointer; line-height: 1; }
-  .mini-btn { font-size: 0.78rem; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border); background: #241e15; color: var(--accent); cursor: pointer; }
-  .draft-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px; white-space: pre-wrap; font-size: 0.92rem; line-height: 1.5; }
-  .draft-actions { display: flex; gap: 8px; margin-top: 10px; }
-
-  /* ask: one dock above the nav, on every screen */
-  #askDock {
-    position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 58px);
-    max-width: 560px; margin: 0 auto; z-index: 5;
-    display: flex; flex-direction: column; gap: 6px;
-    padding: 0 8px 6px; background: var(--bg);
-  }
-  /* dissolve scrolled content into the dock instead of cutting it off */
-  #askDock::before {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px;
-    background: linear-gradient(to top, var(--bg), transparent); pointer-events: none;
-  }
-  #askPanel {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-    max-height: 46dvh; display: flex; flex-direction: column; overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.55);
-  }
-  .ask-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 9px 14px; border-bottom: 1px solid var(--border);
-    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent);
-  }
-  .ask-head button {
-    background: none; border: none; color: var(--muted);
-    font-size: 0.78rem; letter-spacing: 0; text-transform: none; cursor: pointer;
-  }
-  #askBar { display: flex; gap: 8px; align-items: flex-end; }
-  .note-btn {
-    flex-shrink: 0; height: 48px; padding: 0 14px; border-radius: 12px;
-    border: 1px solid var(--border); background: var(--panel); color: var(--accent);
-    font-size: 0.85rem; font-weight: 600; cursor: pointer;
-  }
-  .note-btn:disabled { opacity: 0.4; }
-  #askLog { display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow-y: auto; }
-  .ask-msg {
-    max-width: 88%; padding: 10px 14px; border-radius: 14px;
-    font-size: 0.95rem; line-height: 1.5; white-space: pre-wrap;
-    border: 1px solid var(--border);
-  }
-  .ask-msg.user { align-self: flex-end; background: var(--accent-soft); border-color: rgba(242, 163, 60, 0.35); color: var(--text); }
-  .ask-msg.agent { align-self: flex-start; background: var(--panel); color: var(--text); }
-  .ask-msg.err { align-self: flex-start; color: var(--danger); border-color: #5c2a2a; background: #2a1515; }
-  .ask-msg.pending { color: var(--muted); font-style: italic; }
-  .ask-files { font-size: 0.75rem; color: var(--ok); margin-top: 6px; }
-  .ask-step:not(:empty) { font-size: 0.78rem; color: var(--muted); margin-top: 8px; font-style: italic; }
-  #askInput {
-    flex: 1; min-height: 48px; max-height: 120px;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-    color: var(--text); font-size: 1rem; line-height: 1.4; padding: 13px 12px; resize: none;
-  }
-  #askInput:focus { outline: none; border-color: var(--accent); }
-  #askSend {
-    width: 48px; height: 48px; border-radius: 12px; border: none; flex-shrink: 0;
-    background: var(--accent); color: var(--on-accent); cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-  }
-  #askSend svg { width: 20px; height: 20px; }
-  #askSend:disabled { opacity: 0.4; }
-  #pending { font-size: 0.8rem; color: var(--danger); text-align: center; }
-  #pending:empty { display: none; }
-  #pending button { background: none; border: none; color: var(--danger); text-decoration: underline; cursor: pointer; font-size: 0.8rem; }
-
-  /* bottom nav */
-  nav {
-    position: fixed; bottom: 0; left: 0; right: 0; z-index: 4;
-    display: flex; justify-content: center;
-    background: rgba(10,10,10,0.92); backdrop-filter: blur(8px);
+  /* dock: Note / Ask bar above the tabs */
+  #dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    max-width: 560px; margin: 0 auto; background: var(--cream);
     border-top: 1px solid var(--border);
-    padding: 6px 0 calc(env(safe-area-inset-bottom) + 6px);
+    padding: 8px 10px calc(env(safe-area-inset-bottom) + 2px);
   }
-  nav .inner { display: flex; width: 100%; max-width: 560px; }
-  nav button {
-    flex: 1; background: none; border: none; color: var(--muted);
-    font-size: 0.72rem; letter-spacing: 0.02em; padding: 8px 0 4px; cursor: pointer;
-  }
-  nav button .ico {
-    display: block; width: 22px; height: 22px; margin: 0 auto 4px;
-    opacity: 0.7; transition: opacity 0.15s, transform 0.15s;
-  }
-  nav button .ico svg { width: 100%; height: 100%; display: block; }
-  nav button.active { color: var(--accent); font-weight: 600; }
-  nav button.active .ico { opacity: 1; transform: translateY(-1px); }
-  /* the agent changed a file this tab renders, and you have not looked yet */
-  nav button.changed { position: relative; }
-  nav button.changed::after {
-    content: ""; position: absolute; top: 6px; left: 50%; margin-left: 9px;
-    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
-  }
+  #dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px; background: linear-gradient(to top, var(--cream), transparent); pointer-events: none; }
+  #askPanel { background: #fffdf8; border: 1px solid var(--border); border-radius: 14px; max-height: 46dvh; display: flex; flex-direction: column; overflow: hidden; margin-bottom: 8px; box-shadow: 0 10px 30px rgba(40,40,20,0.12); }
+  .ask-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 0.66rem; font-weight: 780; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rust); }
+  .ask-head button { background: none; border: 0; color: var(--muted); font-size: 0.8rem; text-transform: none; letter-spacing: 0; }
+  #askLog { display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow-y: auto; }
+  .ask-msg { max-width: 88%; padding: 9px 13px; border-radius: 13px; font-size: 0.92rem; line-height: 1.5; white-space: pre-wrap; border: 1px solid var(--border); }
+  .ask-msg.user { align-self: flex-end; background: var(--mint); border-color: var(--mint-line); }
+  .ask-msg.agent { align-self: flex-start; background: var(--card); }
+  .ask-msg.err { align-self: flex-start; color: var(--danger); background: var(--rust-soft); border-color: #d6ac99; }
+  .ask-msg.pending { color: var(--muted); font-style: italic; }
+  .ask-files { font-size: 0.74rem; color: var(--ok); margin-top: 6px; }
+  .ask-step:not(:empty) { font-size: 0.76rem; color: var(--muted); margin-top: 6px; font-style: italic; }
+  #pending { font-size: 0.8rem; color: var(--danger); text-align: center; padding-bottom: 4px; }
+  #pending:empty { display: none; }
+  #pending button { background: none; border: none; color: var(--danger); text-decoration: underline; font-size: 0.8rem; }
+  #askBar { display: flex; gap: 7px; align-items: flex-end; }
+  #noteBtn { flex-shrink: 0; height: 44px; padding: 0 13px; border-radius: 11px; border: 1px solid var(--border); background: #eeeadd; font-size: 0.82rem; font-weight: 720; }
+  #askInput { flex: 1; min-height: 44px; max-height: 120px; border: 1px solid var(--border); background: #fffdf8; border-radius: 11px; padding: 11px 12px; font-size: 0.98rem; line-height: 1.4; resize: none; }
+  #askInput:focus { outline: none; border-color: var(--forest); }
+  #askSend { flex-shrink: 0; height: 44px; padding: 0 15px; border-radius: 11px; border: 0; background: var(--forest); color: #f6f2e8; font-size: 0.86rem; font-weight: 740; }
+  nav { display: flex; margin-top: 6px; }
+  nav button { flex: 1; min-height: 54px; background: none; border: 0; color: var(--muted); font-size: 0.68rem; font-weight: 690; display: grid; justify-items: center; align-content: center; gap: 3px; position: relative; }
+  nav button svg { width: 21px; height: 21px; }
+  nav button .ico { width: 44px; height: 26px; border-radius: 13px; display: grid; place-items: center; transition: background 0.15s; }
+  nav button.active { color: var(--rust); }
+  nav button.active .ico { background: var(--rust-soft); }
+  nav button.changed::after { content: ""; position: absolute; top: 6px; left: 50%; margin-left: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--rust); }
 
-  /* overlays */
-  .overlay {
-    position: fixed; inset: 0; background: rgba(8,6,3,0.72);
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10;
-  }
-  .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
-    padding: 22px; width: 100%; max-width: 420px; max-height: 85dvh; overflow-y: auto;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.55);
-  }
-  .card h2 { font-size: 1rem; margin-bottom: 6px; color: var(--accent); letter-spacing: 0.05em; }
-  .card label { display: block; font-size: 0.8rem; color: var(--muted); margin: 12px 0 4px; }
-  .card input, .card select, .card textarea {
-    width: 100%; padding: 12px; border-radius: 8px;
-    border: 1px solid var(--border); background: #12100b; color: var(--text); font-size: 1rem;
-  }
-  .card textarea { min-height: 84px; resize: vertical; }
-  .card .row { display: flex; gap: 10px; margin-top: 18px; }
-  .card .row button {
-    flex: 1; padding: 13px 0; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--panel); color: var(--text);
-    font-size: 0.95rem; cursor: pointer;
-  }
-  .card .row button.primary { background: var(--accent); color: var(--on-accent); border: none; font-weight: 700; }
-  .card .row button.danger { color: var(--danger); border-color: #5c2a2a; }
-  .card p.hint { font-size: 0.78rem; color: var(--muted); margin-top: 8px; line-height: 1.45; }
-  .card .err { color: var(--danger); font-size: 0.85rem; margin-top: 8px; min-height: 1.2em; }
+  /* sheets */
+  .overlay { position: fixed; inset: 0; z-index: 10; background: rgba(34,43,36,0.4); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: var(--cream); width: 100%; max-width: 560px; border-radius: 18px 18px 0 0; padding: 20px 18px calc(env(safe-area-inset-bottom) + 18px); max-height: 88dvh; overflow-y: auto; }
+  .sheet h2 { font-family: var(--serif); font-weight: 400; font-size: 1.6rem; margin-bottom: 4px; }
+  .sheet .row { display: flex; gap: 8px; margin-top: 16px; }
+  .sheet .row .btn { flex: 1; justify-content: center; min-height: 46px; }
+  .sheet .err { color: var(--danger); font-size: 0.85rem; margin-top: 8px; min-height: 1.2em; }
+  .kinds { display: flex; gap: 6px; margin-top: 10px; }
+  .kinds button { flex: 1; min-height: 40px; border-radius: 9px; border: 1px solid var(--border); background: #fffdf8; font-weight: 700; font-size: 0.86rem; }
+  .kinds button.on { background: var(--forest); border-color: var(--forest); color: #f6f2e8; }
+  #fab { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 150px); z-index: 4; width: 54px; height: 54px; border-radius: 50%; border: 0; background: var(--forest); color: #f6f2e8; font-size: 1.7rem; line-height: 1; box-shadow: 0 6px 18px rgba(39,59,48,0.3); }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>Merl's Organizer</h1>
+  <div class="brand"><span class="mark" aria-hidden="true"></span>Casa</div>
   <div class="hbtns">
-    <button id="installBtn" class="hidden install" aria-label="Install app">Install</button>
-    <button id="refreshBtn" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
-    <button id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.4" fill="var(--bg)"/><circle cx="15" cy="12" r="2.4" fill="var(--bg)"/><circle cx="8" cy="17" r="2.4" fill="var(--bg)"/></svg></button>
+    <button id="installBtn" class="pill hidden">Install</button>
+    <button id="refreshBtn" class="icon-btn" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
   </div>
 </header>
-<div id="status" class="status"></div>
+<div id="status" class="status" role="status"></div>
 
 <main>
-  <section id="tab-today">
-    <section id="followUps" class="today follow-ups hidden" aria-labelledby="followUpsHeading">
-      <h2 id="followUpsHeading">Follow-ups</h2>
-      <p id="followUpStatus" class="muted" role="status">Loading morning brief…</p>
-      <ul id="followUpList"></ul>
-      <a href="https://mail.google.com/mail/#search/label%3A%40Today" target="_blank" rel="noopener noreferrer">Open @Today in Gmail</a>
-    </section>
-    <div id="todayCard"></div>
-    <div id="taskList"></div>
-  </section>
-
-  <section id="tab-workout" class="hidden">
-    <div id="workoutCard"></div>
-    <div id="weekList"></div>
-  </section>
-
-  <section id="tab-linkedin" class="hidden">
-    <div class="section-h">New post idea</div>
-    <textarea id="liNote" placeholder="Dictate or type the rough post: what happened, who was there, what's the hook."></textarea>
-    <div class="controls">
-      <label class="photo-btn" for="liPhotos">Photos</label>
-      <input type="file" id="liPhotos" accept="image/*" multiple class="hidden">
-      <button id="liSave">Send to drafting</button>
-    </div>
-    <div id="liThumbs"></div>
-    <div id="liDrafts"></div>
-  </section>
+  <section id="tab-today"></section>
+  <section id="tab-people" class="hidden"></section>
+  <section id="tab-tasks" class="hidden"></section>
+  <section id="tab-workout" class="hidden"></section>
+  <section id="tab-score" class="hidden"></section>
 </main>
 
-<button id="fab" aria-label="Add task">+</button>
+<button id="fab" class="hidden" aria-label="Add task">+</button>
 
-<!-- Ask: one bar on every screen. The arrow runs the agent, the left button
-     is the free offline-safe save straight into the organizer. -->
-<div id="askDock">
+<!-- Note is the free, offline-safe save into the organizer. Ask runs the agent. -->
+<div id="dock">
   <div id="askPanel" class="hidden">
-    <div class="ask-head">
-      <span>Ask</span>
-      <button id="askClear">clear</button>
-    </div>
+    <div class="ask-head"><span>Ask</span><button id="askClear">clear</button></div>
     <div id="askLog"></div>
   </div>
   <div id="pending"></div>
   <div id="askBar">
-    <button id="noteBtn" class="note-btn">Note</button>
-    <textarea id="askInput" rows="1" placeholder="Ask, or jot a note"></textarea>
-    <button id="askSend" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+    <button id="noteBtn">Note</button>
+    <textarea id="askInput" rows="1" placeholder="Ask, or jot a note" aria-label="Ask, or jot a note"></textarea>
+    <button id="askSend">Ask</button>
   </div>
-</div>
-
-<nav>
-  <div class="inner">
-    <button id="nav-today" class="active"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.4 1.4L6.8 4.6"/><path d="m3 12 1.4 1.4L6.8 10.6"/><path d="m3 18 1.4 1.4L6.8 16.6"/></svg></span>Today</button>
+  <nav>
+    <button id="nav-today" class="active"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 5l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></svg></span>Today</button>
+    <button id="nav-people"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.3.2 3.8 1.8 4.5 4.3"/></svg></span>People</button>
+    <button id="nav-tasks"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/></svg></span>Tasks</button>
     <button id="nav-workout"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6v12M4 9v6M17 6v12M20 9v6M7 12h10"/></svg></span>Workout</button>
-    <button id="nav-linkedin"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>Post</button>
-  </div>
-</nav>
-
-<!-- Sign in -->
-<div id="signinOverlay" class="overlay hidden">
-  <div class="card">
-    <h2>Sign in</h2>
-    <p class="hint">One tap with Google. The session lasts about six months, so on this phone this should be the last time you see this screen. No key is stored on the device.</p>
-    <div class="row">
-      <button class="primary" id="signinBtn">Sign in with Google</button>
-    </div>
-    <div class="row">
-      <button id="signinSettingsBtn">Settings</button>
-    </div>
-  </div>
+    <button id="nav-score"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V5M19 20v-7"/></svg></span>Score</button>
+  </nav>
 </div>
 
-<!-- PIN unlock (fallback while the API server has no Google client set) -->
-<div id="pinOverlay" class="overlay hidden">
-  <div class="card">
-    <h2>Unlock</h2>
-    <label for="pinInput">PIN</label>
-    <input id="pinInput" type="password" inputmode="numeric" autocomplete="off">
-    <div class="err" id="pinErr"></div>
-    <label class="check"><input type="checkbox" id="pinRemember" checked> Don't ask for the PIN on this phone again</label>
-    <div class="row">
-      <button class="primary" id="pinUnlockBtn">Unlock</button>
-    </div>
-    <p class="hint">Forgot the PIN? Open settings and re-enter your token to reset it. With the box checked, the token stays unlocked on this phone and the PIN screen never comes back.</p>
-  </div>
-</div>
-
-<!-- Settings -->
-<div id="settingsOverlay" class="overlay hidden">
-  <div class="card">
-    <h2>Settings</h2>
-    <label for="setOwner">GitHub owner</label>
-    <input id="setOwner" autocapitalize="off" autocomplete="off">
-    <label for="setRepo">Repository</label>
-    <input id="setRepo" autocapitalize="off" autocomplete="off">
-    <label for="setBranch">Branch</label>
-    <input id="setBranch" autocapitalize="off" autocomplete="off">
-    <label for="setApiBase">API server (optional, blank = GitHub direct)</label>
-    <input id="setApiBase" autocapitalize="off" autocomplete="off" placeholder="https://merl-personal-api.fly.dev">
-    <label for="setToken">Access token (leave blank to keep current)</label>
-    <input id="setToken" type="password" autocomplete="off">
-    <label for="setGemini">Gemini API key (optional, turns on instant task filing)</label>
-    <input id="setGemini" type="password" autocomplete="off">
-    <label for="setPin">PIN (optional, leave blank for no lock on this phone)</label>
-    <input id="setPin" type="password" inputmode="numeric" autocomplete="off">
-    <p class="hint">With an API server set, the token is the app token for that server and no GitHub token is needed on this device. Without one, create a fine-grained token at github.com &gt; Settings &gt; Developer settings, scoped to the one organizer repo with Contents read and write. Either way the token never leaves this device except to call that one API. With a PIN it is encrypted and asked for on every launch; with no PIN it is stored plain on this phone and the app opens straight in.</p>
-    <p class="hint">Gemini key (free): aistudio.google.com &gt; Get API key. With it set, clear captures file themselves into the right bucket instantly; ideas and ambiguous notes stay in the inbox for the scheduled triage run.</p>
-    <p class="hint">To install: tap the Install button in the header when it appears, or Chrome menu (&#8942;) &gt; "Add to Home screen" &gt; Install.</p>
-    <div class="err" id="setErr"></div>
-    <div class="row">
-      <button id="setCancelBtn">Cancel</button>
-      <button class="primary" id="setSaveBtn">Save</button>
-    </div>
+<!-- Connect: the one credential, the app token for the personal API -->
+<div id="connectSheet" class="overlay hidden">
+  <div class="sheet">
+    <h2>Connect</h2>
+    <p class="muted">Type the app token for your personal API. It stays on this phone and only goes to that one server.</p>
+    <div class="field"><label for="tokenInput">App token</label><input id="tokenInput" type="password" inputmode="numeric" autocomplete="off"></div>
+    <div class="err" id="connectErr"></div>
+    <div class="row"><button class="btn" id="connectCancel">Cancel</button><button class="btn dark" id="connectSave">Connect</button></div>
   </div>
 </div>
 
 <!-- Task add/edit -->
 <div id="taskSheet" class="overlay hidden">
-  <div class="card">
+  <div class="sheet">
     <h2 id="sheetTitle">New task</h2>
-    <label for="tText">Task</label>
-    <textarea id="tText"></textarea>
-    <label for="tSection">Bucket</label>
-    <select id="tSection">
-      <option>Business</option>
-      <option>Personal</option>
-      <option>Financial</option>
-    </select>
-    <label for="tPriority">Priority</label>
-    <select id="tPriority">
-      <option>High</option>
-      <option>Medium</option>
-      <option>Low</option>
-    </select>
-    <label for="tDue">Due date (optional)</label>
-    <input id="tDue" type="date">
+    <div class="field"><label for="tText">Task</label><textarea id="tText"></textarea></div>
+    <div class="row3">
+      <div class="field"><label for="tSection">Bucket</label><select id="tSection"><option>Business</option><option>Personal</option><option>Financial</option></select></div>
+      <div class="field"><label for="tPriority">Priority</label><select id="tPriority"><option>High</option><option>Medium</option><option>Low</option></select></div>
+    </div>
+    <div class="field"><label for="tDue">Due date (optional)</label><input id="tDue" type="date"></div>
     <div class="err" id="sheetErr"></div>
     <div class="row">
-      <button id="tDelete" class="danger hidden">Delete</button>
-      <button id="tCancel">Cancel</button>
-      <button class="primary" id="tSave">Save</button>
+      <button id="tDelete" class="btn hidden">Delete</button>
+      <button id="tCancel" class="btn">Cancel</button>
+      <button id="tSave" class="btn dark">Save</button>
     </div>
-    <p class="hint">Priority auto-escalates from the due date (3 days = High, 7 days = Medium). A manual raise wins.</p>
+    <p class="muted small" style="margin-top:10px">Priority rises on its own as the due date gets close.</p>
+  </div>
+</div>
+
+<!-- Money: one tap to log a proposal, an invoice, or a payment -->
+<div id="moneySheet" class="overlay hidden">
+  <div class="sheet">
+    <h2>Log money</h2>
+    <div class="kinds" id="moneyKinds">
+      <button data-kind="proposal">Proposal</button>
+      <button data-kind="invoice">Invoice</button>
+      <button data-kind="payment" class="on">Payment</button>
+    </div>
+    <div class="field"><label for="mAmount">Amount (optional)</label><input id="mAmount" inputmode="decimal" placeholder="$2,000"></div>
+    <div class="field"><label for="mNote">Who or what</label><input id="mNote" placeholder="Ethos Engineers, AI training"></div>
+    <div class="err" id="moneyErr"></div>
+    <div class="row"><button class="btn" id="mCancel">Cancel</button><button class="btn dark" id="mSave">Log it</button></div>
   </div>
 </div>
 
