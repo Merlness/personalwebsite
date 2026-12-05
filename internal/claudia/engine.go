@@ -54,6 +54,7 @@ type Slot struct {
 }
 
 const (
+	SlotMotivation   = "motivation"
 	SlotMorning      = "morning"
 	SlotWorkoutAsk   = "workout-ask"
 	SlotChase1       = "chase-1"
@@ -63,12 +64,17 @@ const (
 	SlotNight        = "night"
 )
 
-// Slots is the day's schedule: seven messages at most, with two chases on
-// the list (12:30 and 18:30), not three. In job mode nothing lands inside
-// work hours; the afternoon messages move to after work.
+// motivationAt is Arnold's daily motivation, just after quiet hours end.
+const motivationAt = 7*60 + 15
+
+// Slots is the day's schedule: eight messages at most, Arnold's 7:15
+// motivation first, with two chases on the list (12:30 and 18:30), not
+// three. In job mode nothing lands inside work hours; the afternoon messages
+// move to after work.
 func Slots(m Mode) []Slot {
 	if m.Kind != ModeJob {
 		return []Slot{
+			{SlotMotivation, motivationAt},
 			{SlotMorning, 8*60 + 30},
 			{SlotWorkoutAsk, 11 * 60},
 			{SlotChase1, 12*60 + 30},
@@ -83,6 +89,9 @@ func Slots(m Mode) []Slot {
 		morning = max(dayStart, m.JobStart-45)
 	}
 	candidates := []Slot{
+		// A job that starts before 8 pulls the morning message earlier; the
+		// motivation never comes after it.
+		{SlotMotivation, min(motivationAt, morning)},
 		{SlotMorning, morning},
 		{SlotWorkoutAsk, m.JobEnd + 15},
 		{SlotChase1, m.JobEnd + 45},
@@ -158,8 +167,9 @@ func quietNow(st *State, now time.Time) bool {
 }
 
 // Due returns the messages that should go out now and marks their slots as
-// fired. It is a pure function of the clock and the state.
-func Due(st *State, now time.Time, book Book) []Outgoing {
+// fired. It is a pure function of the clock and the state. why holds Merl's
+// own lines from assistant/why.md, empty when the file is missing.
+func Due(st *State, now time.Time, book Book, why []string) []Outgoing {
 	if quietNow(st, now) {
 		return nil
 	}
@@ -182,7 +192,7 @@ func Due(st *State, now time.Time, book Book) []Outgoing {
 		if m >= s.At+grace {
 			continue // too late to be useful; dropped
 		}
-		if o, ok := build(st, s.ID, book); ok {
+		if o, ok := build(st, s.ID, book, why); ok {
 			o.Slot = s.ID
 			out = append(out, o)
 		}
@@ -190,8 +200,21 @@ func Due(st *State, now time.Time, book Book) []Outgoing {
 	return out
 }
 
-func build(st *State, slot string, book Book) (Outgoing, bool) {
+// whyKey is the rotation counter for Merl's why lines. The motivation goes
+// out once a day, so the lines move one step a day and every line comes
+// round before any repeats.
+const whyKey = "why"
+
+func build(st *State, slot string, book Book, why []string) (Outgoing, bool) {
 	switch slot {
+	case SlotMotivation:
+		text := book.Line(st, Arnold, "motivation", nil)
+		if len(why) > 0 {
+			text += "\n\nYour why: " + why[st.Rotation[whyKey]%len(why)]
+			st.Rotation[whyKey]++
+		}
+		return Outgoing{Voice: Arnold, Channel: ChannelCasa, Text: text}, true
+
 	case SlotMorning:
 		if len(st.Chase) == 0 {
 			return Outgoing{Voice: Claudia, Channel: ChannelCasa, Text: book.Line(st, Claudia, "morning-empty", nil)}, true

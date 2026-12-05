@@ -46,6 +46,7 @@ type Service struct {
 	bookMu sync.Mutex
 	book   Book
 	bookAt time.Time
+	why    []string // Merl's why lines, refreshed with the book
 }
 
 func (s *Service) now() time.Time {
@@ -78,7 +79,7 @@ func (s *Service) withState(fn func(*State)) error {
 }
 
 // loadBook returns the three soul files, refetched every half hour so an
-// edit Merl makes shows up without a deploy. A failed fetch keeps the last
+// edit Merl makes shows up without a deploy. It refreshes the why lines too. A failed fetch keeps the last
 // good copy; with none, the built-in plain lines carry the bot.
 func (s *Service) loadBook(ctx context.Context) Book {
 	s.bookMu.Lock()
@@ -101,8 +102,25 @@ func (s *Service) loadBook(ctx context.Context) Book {
 		}
 		book[v] = ParseSoul(md)
 	}
+	// Merl's why lines load on the same clock. A missing file means none; a
+	// failed fetch keeps the last good copy.
+	switch md, err := s.Files.Get(ctx, pathWhy); {
+	case err == nil:
+		s.why = ParseWhy(md)
+	case notFound(err):
+		s.why = nil
+	default:
+		log.Printf("claudia: why lines: %v", err)
+	}
 	s.book, s.bookAt = book, now
 	return book
+}
+
+// whyLines returns the why lines from the last loadBook.
+func (s *Service) whyLines() []string {
+	s.bookMu.Lock()
+	defer s.bookMu.Unlock()
+	return s.why
 }
 
 func (s *Service) send(ctx context.Context, o Outgoing, book Book) string {
@@ -129,6 +147,7 @@ func (s *Service) say(ctx context.Context, book Book, v Voice, kind string, vars
 func (s *Service) Tick(ctx context.Context) {
 	now := s.now()
 	book := s.loadBook(ctx)
+	why := s.whyLines()
 
 	var closed []DayScore
 	var needBrief bool
@@ -177,7 +196,7 @@ func (s *Service) Tick(ctx context.Context) {
 
 	var due []Outgoing
 	if err := s.withState(func(st *State) {
-		due = Due(st, now, book)
+		due = Due(st, now, book, why)
 		for _, o := range due {
 			if o.Slot != SlotNight {
 				continue

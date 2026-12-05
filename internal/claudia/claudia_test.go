@@ -110,7 +110,19 @@ type fixture struct {
 	clock  time.Time
 }
 
+// newFixture starts the day after the 7:15 motivation message, so the tests
+// of the rest of the day count only their own messages.
 func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	f := newBareFixture(t)
+	f.tickAt(7, 15)
+	f.out.sent = nil
+	f.clock = at(7, 30)
+	return f
+}
+
+// newBareFixture starts the day with nothing sent yet.
+func newBareFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{files: newMemFiles(), out: &fakeSender{}, sorter: &fakeSorter{}, clock: at(7, 30)}
 	f.files.files[pathBrief] = briefFixture
@@ -212,14 +224,22 @@ func TestSlotsJobModeKeepsWorkHoursClear(t *testing.T) {
 			t.Errorf("slot %s at %d is outside the day", s.ID, s.At)
 		}
 	}
-	if slots[0].ID != SlotMorning || slots[0].At != 7*60+15 {
-		t.Errorf("morning = %+v, want 7:15", slots[0])
+	if slots[0].ID != SlotMotivation || slots[0].At != 7*60+15 {
+		t.Errorf("motivation = %+v, want 7:15", slots[0])
+	}
+	if slots[1].ID != SlotMorning || slots[1].At != 7*60+15 {
+		t.Errorf("morning = %+v, want 7:15", slots[1])
 	}
 	if slots[len(slots)-1].ID != SlotNight {
 		t.Errorf("last slot = %+v, want night", slots[len(slots)-1])
 	}
-	if len(Slots(Mode{Kind: ModeFounder})) != 7 {
-		t.Errorf("founder day should hold seven messages")
+	if len(Slots(Mode{Kind: ModeFounder})) != 8 {
+		t.Errorf("founder day should hold eight messages")
+	}
+	// A job that starts before 8 keeps the motivation before work too.
+	early := Mode{Kind: ModeJob, JobStart: 7*60 + 30, JobEnd: 16 * 60}
+	if s := Slots(early)[0]; s.ID != SlotMotivation || s.At >= early.JobStart {
+		t.Errorf("motivation with a 7:30 job = %+v, want before work", s)
 	}
 }
 

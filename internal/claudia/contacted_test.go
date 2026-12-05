@@ -236,8 +236,8 @@ func TestNoAfternoonChase(t *testing.T) {
 			}
 		}
 	}
-	if n := len(Slots(Mode{Kind: ModeFounder})); n != 7 {
-		t.Errorf("founder day holds %d messages, want 7", n)
+	if n := len(Slots(Mode{Kind: ModeFounder})); n != 8 {
+		t.Errorf("founder day holds %d messages, want 8", n)
 	}
 	f := newFixture(t)
 	f.tickAt(8, 31)

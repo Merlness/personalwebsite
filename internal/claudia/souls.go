@@ -47,6 +47,7 @@ var fallback = map[string]string{
 	"which":         "I know more than one {name}. That is in the inbox for now. Send the full name next time.",
 	"error":         "Something failed on my side. Try again in a minute.",
 	"parked":        "GitHub did not answer, so I kept your words here. I will file them when it is back.",
+	"motivation":    "Up. The day does not care how you feel. Do the first hard thing.",
 	"workout-ask":   "Is today a training day? What time?",
 	"workout-check": "Did you train today?",
 	"workout-done":  "Session recorded. Reply with your numbers.",
@@ -97,6 +98,35 @@ func ParseSoul(md string) Soul {
 		}
 	}
 	return s
+}
+
+// ParseWhy reads assistant/why.md, Merl's own reasons in his own words: the
+// "- " bullets under "## Lines", up to the next "## " heading. HTML comments
+// (one line or several) and empty bullets are skipped.
+func ParseWhy(md string) []string {
+	var out []string
+	inLines, inComment := false, false
+	for _, raw := range strings.Split(md, "\n") {
+		l := strings.TrimSpace(raw)
+		if inComment {
+			inComment = !strings.Contains(l, "-->")
+			continue
+		}
+		if strings.HasPrefix(l, "<!--") {
+			inComment = !strings.Contains(l, "-->")
+			continue
+		}
+		switch {
+		case strings.HasPrefix(l, "## "):
+			inLines = strings.EqualFold(strings.TrimSpace(l[3:]), "lines")
+		case inLines && (l == "-" || strings.HasPrefix(l, "- ")):
+			text := strings.TrimSpace(strings.TrimPrefix(l, "-"))
+			if text != "" && !strings.HasPrefix(text, "<!--") {
+				out = append(out, text)
+			}
+		}
+	}
+	return out
 }
 
 func (b Book) soul(v Voice) Soul {

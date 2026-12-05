@@ -34,6 +34,9 @@ const (
 	pathContacted = "pulse/contacted.md"
 	dirPeople     = "people"
 	dirSouls      = "assistant/souls"
+	// pathWhy holds Merl's own "why" lines. One goes under the 7:15
+	// motivation each day. He owns the file; the bot only reads it.
+	pathWhy = "assistant/why.md"
 
 	source = "discord"
 	// maxRaw bounds one stored message. Discord caps a message at 2,000
