@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { draftLink, parseDrafts } from "../js/drafts.js";
+
+test("draftLink opens the exact draft, or the thread without a draft id", () => {
+  // 0x1a1a6c2d3e4f5a6b = 1880942965581581931
+  assert.equal(
+    draftLink("1a1a6c2d3e4f5a6b", "r-1485460178792830021"),
+    "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all?compose=thread-f:" + BigInt("0x1a1a6c2d3e4f5a6b").toString() + "%2Bmsg-a:r-1485460178792830021",
+  );
+  assert.equal(draftLink("1a1a6c2d3e4f5a6b", null), "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a1a6c2d3e4f5a6b");
+  assert.equal(draftLink("not-hex", "r-123456"), null);
+});
+
+const MD = `---
+tags: [drafts, pulse]
+---
+# Today's drafts
+
+Date: 2026-12-05
+
+## Tammy Abernethy
+Draft: r-1485460178792830021 | Thread: 1a234630ab6c85e0 | To: tammy@example.org
+Subject: Re: Great meeting you
+
+Hi Tammy,
+
+Tuesday or Wednesday morning in January works. Which one is better for you?
+
+Merl Martin
+Founder & CEO, Bennu Systems
+
+## Logan
+Draft: r-2222222 | Thread: 1a1111111111aaaa | To: logan@example.com
+Subject: Quick follow-up
+
+Hi Logan, short one.
+`;
+
+test("parseDrafts reads each pick's draft words exactly", () => {
+  const d = parseDrafts(MD);
+  assert.equal(d.date, "2026-12-05");
+  const t = d.byName["tammy abernethy"];
+  assert.equal(t.subject, "Re: Great meeting you");
+  assert.equal(t.to, "tammy@example.org");
+  assert.equal(t.body, "Hi Tammy,\n\nTuesday or Wednesday morning in January works. Which one is better for you?\n\nMerl Martin\nFounder & CEO, Bennu Systems");
+  assert.match(t.link, /compose=thread-f:\d+%2Bmsg-a:r-1485460178792830021$/);
+  assert.equal(d.byName.logan.body, "Hi Logan, short one.");
+  assert.deepEqual(parseDrafts("").byName, {});
+});

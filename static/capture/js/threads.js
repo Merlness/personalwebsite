@@ -3,7 +3,7 @@
 // reads two tables to list everyone Merl still has to reach after the day's
 // five: "I owe" (he owes a reply) and "They owe me" (a nudge may be due).
 
-const GMAIL = "https://mail.google.com/mail/?authuser=merl@bennusystems.com";
+import { draftLink } from "./drafts.js";
 
 function cells(line) {
   return line.split("|").slice(1, -1).map((c) => c.trim());
@@ -43,7 +43,9 @@ function toItem(row, owe) {
     // The thread keeper marks forwards and mass sends "low signal" and
     // writes "Nothing explicit" when there is no ask. They go last.
     low: /low signal|^nothing explicit/i.test(clean(row[owe] || "")),
-    link: thread ? `${GMAIL}#all/${thread}` : null,
+    // The ledger's Draft exists cell often carries the draft id; with it the
+    // link opens the draft itself, not just the thread.
+    link: thread ? draftLink(thread, (row["draft exists"] || "").match(/\br-?\d{6,}\b/)?.[0] || null) : null,
   };
 }
 

@@ -15,6 +15,7 @@ import { briefDateToday, parseDailyBrief } from "./daily-brief.js";
 import { parseContacted, contactFor, appendContact, phoenixStamp } from "./contacted.js";
 import { TARGETS, weekScore, moneyLine, appendMoney } from "./score.js";
 import { parseThreads, reachList } from "./threads.js";
+import { parseDrafts } from "./drafts.js";
 
 // The server pins the repo too (captureapi/proxy.go). Nothing here is a
 // setting any more: one phone, one API, one repo.
@@ -31,6 +32,7 @@ const FILES = {
   program: "pulse/workout-program.md",
   score: "pulse/score.md",
   money: "pulse/money-log.md",
+  drafts: "pulse/today-drafts.md",
 };
 const LS = { token: "capture.appToken", queue: "capture.queue", cache: "capture.filecache", workout: "capture.workoutState" };
 const SECTIONS = ["Business", "Personal", "Financial"];
@@ -67,6 +69,43 @@ function btn(label, cls, onclick) {
   const b = el("button", cls, label);
   b.onclick = (ev) => { ev.stopPropagation(); onclick(b); };
   return b;
+}
+
+// Small line icons on the action buttons, the way demo A had them.
+const ICONS = {
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+  check: '<path d="m5 12 4 4 10-10"/>',
+  skip: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  arrow: '<path d="M7 17 17 7M7 7h10v10"/>',
+};
+function icon(name) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = ICONS[name];
+  return svg;
+}
+function iconBtn(name, label, cls, onclick) {
+  const b = btn(label, cls, onclick);
+  b.prepend(icon(name));
+  return b;
+}
+function iconLink(name, label, href) {
+  const a = el("a", "btn", label);
+  a.prepend(icon(name));
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
 }
 
 // ---------- token ----------
@@ -268,20 +307,31 @@ function gmailAppLink(label = "Open the Gmail app") {
   return a;
 }
 
+// The draft the morning run wrote for this person today, if any.
+function draftFor(name) {
+  const d = parseDrafts(text(FILES.drafts));
+  return d.date === today() ? d.byName[name.toLowerCase()] || null : null;
+}
+async function copyDraft(draft) {
+  try {
+    await navigator.clipboard.writeText(draft.body);
+    setStatus("Draft copied. Paste it anywhere.", "ok");
+  } catch {
+    setStatus("Copy did not work here. Long-press the text instead.", "err");
+  }
+}
+
 function personActions(pick) {
   const row = el("div", "actions");
-  if (pick.link) {
-    const a = el("a", "btn", "Open in Gmail ↗");
-    a.href = pick.link;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    row.appendChild(a);
-  }
-  row.appendChild(btn("I sent it", "btn dark", (b) => {
+  const draft = draftFor(pick.name);
+  const link = (draft && draft.link) || pick.link;
+  if (link) row.appendChild(iconLink("mail", draft && draft.draftId ? "Open draft" : "Open in Gmail", link));
+  if (draft && draft.body) row.appendChild(iconBtn("copy", "Copy", "btn", () => copyDraft(draft)));
+  row.appendChild(iconBtn("check", "Sent", "btn dark", (b) => {
     b.disabled = true;
     markContact(pick, "sent, tapped Sent in the app", `${pick.name.split(" ")[0]} is done. Nice.`);
   }));
-  row.appendChild(btn("Skip", "btn ghost", (b) => {
+  row.appendChild(iconBtn("skip", "Skip", "btn ghost", (b) => {
     const reason = prompt(`Why skip ${pick.name.split(" ")[0]} today? (optional)`);
     if (reason === null) return;
     b.disabled = true;
@@ -301,6 +351,14 @@ function personCard(pick, contact, mint) {
   body.appendChild(el("p", "person-why", pick.summary));
   if (contact && contact.skipped && contact.note.replace(/^skipped,?\s*/i, "")) {
     body.appendChild(el("p", "muted small", contact.note));
+  }
+  const draft = contact ? null : draftFor(pick.name);
+  if (draft && draft.body) {
+    const det = el("details", "draft");
+    det.appendChild(el("summary", "", draft.subject ? `Draft: ${draft.subject}` : "Draft"));
+    if (draft.to) det.appendChild(el("div", "muted small", `To ${draft.to}`));
+    det.appendChild(el("div", "draft-body", draft.body));
+    body.appendChild(det);
   }
   top.appendChild(body);
   card.appendChild(top);
@@ -377,7 +435,7 @@ function dateLine() {
 }
 
 LOADERS.today = () => withFiles(
-  [FILES.brief, FILES.contacted, FILES.tasks, FILES.todayWorkout, FILES.ledger, FILES.score, FILES.money],
+  [FILES.brief, FILES.contacted, FILES.drafts, FILES.tasks, FILES.todayWorkout, FILES.ledger, FILES.score, FILES.money],
   paintToday,
 );
 
@@ -461,7 +519,7 @@ function planRow(icon, title, sub, onclick) {
 }
 
 // ---------- People ----------
-LOADERS.people = () => { refreshReach(); return withFiles([FILES.brief, FILES.contacted], paintPeople); };
+LOADERS.people = () => { refreshReach(); return withFiles([FILES.brief, FILES.contacted, FILES.drafts], paintPeople); };
 
 function paintPeople(offline) {
   const root = $("tab-people");
@@ -471,7 +529,7 @@ function paintPeople(offline) {
   const contacted = text(FILES.contacted);
   const picks = b ? b.picks : [];
   const done = picks.filter((p) => contactFor(contacted, d, p.name)).length;
-  header(root, "Outreach", "People", picks.length ? `${done} of ${picks.length} handled today. Send from Gmail, then tap I sent it.` : "The morning run picks five people a day.");
+  header(root, "Outreach", "People", picks.length ? `${done} of ${picks.length} handled today. Send from Gmail, then tap Sent.` : "The morning run picks five people a day.");
   offlineNote(root, offline);
   const note = briefNote(b);
   if (note) root.appendChild(el("p", "muted small", note));
@@ -487,7 +545,7 @@ function paintPeople(offline) {
   const links = el("div", "link-row");
   links.appendChild(gmailAppLink());
   root.appendChild(links);
-  root.appendChild(el("p", "muted small", "Open in Gmail goes straight to the thread and its draft. The Gmail app opens on your inbox; the five are starred there."));
+  root.appendChild(el("p", "muted small", "Open draft goes straight to that draft in Gmail. Copy puts the words on your clipboard for a text or LinkedIn. The Gmail app opens on your inbox, where the five are starred."));
 
   paintReach(root, picks, contacted, d, offline);
 }
@@ -554,11 +612,9 @@ function reachRow(x, offline) {
   body.appendChild(el("div", "ex-desc", x.what.length > 160 ? x.what.slice(0, 157) + "…" : x.what));
   const acts = el("div", "actions");
   if (x.link) {
-    const a = el("a", "btn", x.draft ? "Open draft ↗" : "Open thread ↗");
-    a.href = x.link; a.target = "_blank"; a.rel = "noopener noreferrer";
-    acts.appendChild(a);
+    acts.appendChild(iconLink("mail", /msg-a:/.test(x.link) ? "Open draft" : "Open thread", x.link));
   }
-  acts.appendChild(btn("I sent it", "btn dark", (b) => {
+  acts.appendChild(iconBtn("check", "Sent", "btn dark", (b) => {
     if (offline) { setStatus("Offline. Try again when the network is back.", "err"); return; }
     b.disabled = true;
     markContact({ name: x.name }, "sent, tapped Sent in the app", `${x.name.split(" ")[0]} is done. Nice.`);
