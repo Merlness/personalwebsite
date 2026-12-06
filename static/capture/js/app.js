@@ -17,6 +17,7 @@ import { TARGETS, weekScore, moneyLine, appendMoney, parseMoney } from "./score.
 import { parseThreads, reachList } from "./threads.js";
 import { parseDrafts } from "./drafts.js";
 import { ladder, afterLine, taskTitle } from "./now.js";
+import { createNoteQueue } from "./note-queue.js";
 
 // The server pins the repo too (captureapi/proxy.go). Nothing here is a
 // setting any more: one phone, one API, one repo.
@@ -1130,32 +1131,34 @@ $("mSave").onclick = async () => {
 };
 
 // ---------- Note (free, offline-safe capture) ----------
-function getQueue() {
-  try { return JSON.parse(localStorage.getItem(LS.queue)) || []; } catch { return []; }
-}
-function setQueue(q) {
-  localStorage.setItem(LS.queue, JSON.stringify(q));
+function paintQueue(q) {
   $("pending").innerHTML = "";
   if (!q.length) return;
   $("pending").append(`${q.length} unsent note${q.length > 1 ? "s" : ""} `);
   $("pending").appendChild(btn("retry", "", flushQueue));
 }
 const notePath = (dest) => (dest === "workout" ? FILES.workoutCapture : FILES.inbox);
+// The queue rules (ids, what leaves after an upload, one flush at a time) live
+// in note-queue.js. This wires them to localStorage, the badge, and GitHub.
+const queue = createNoteQueue({
+  load() {
+    try { return JSON.parse(localStorage.getItem(LS.queue)) || []; } catch { return []; }
+  },
+  save(q) {
+    localStorage.setItem(LS.queue, JSON.stringify(q));
+    paintQueue(q);
+  },
+  send(dest, mine) {
+    const entries = mine.map((i) => buildEntry(i.text, new Date(i.ts || Date.now())));
+    return write(notePath(dest), (c) => insertAllUnderUnprocessed(c, entries), `capture: ${mine.length} queued ${dest} note${mine.length > 1 ? "s" : ""} from phone`);
+  },
+  newId: () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
+});
 async function flushQueue() {
   if (!ready) return;
-  for (const dest of ["inbox", "workout"]) {
-    const mine = getQueue().filter((i) => i.dest === dest);
-    if (!mine.length) continue;
-    const entries = mine.map((i) => buildEntry(i.text, new Date(i.ts || Date.now())));
-    try {
-      await write(notePath(dest), (c) => insertAllUnderUnprocessed(c, entries), `capture: ${mine.length} queued ${dest} note${mine.length > 1 ? "s" : ""} from phone`);
-      setQueue(getQueue().filter((i) => i.dest !== dest));
-      setStatus(`Sent ${mine.length} queued note${mine.length > 1 ? "s" : ""}`, "ok");
-    } catch (e) {
-      setStatus(`Queue send failed (${e.message})`, "err");
-      break;
-    }
-  }
+  const { sent, error } = await queue.flush();
+  if (sent) setStatus(`Sent ${sent} queued note${sent > 1 ? "s" : ""}`, "ok");
+  if (error) setStatus(`Queue send failed (${error.message})`, "err");
 }
 $("noteBtn").onclick = async () => {
   const t = $("askInput").value.trim();
@@ -1168,7 +1171,7 @@ $("noteBtn").onclick = async () => {
     setStatus(dest === "workout" ? "Saved to the workout log" : "Saved to the inbox. The morning run files it.", "ok");
     flushQueue();
   } catch (e) {
-    setQueue([...getQueue(), { dest, text: t, ts: Date.now() }]);
+    queue.add({ dest, text: t, ts: Date.now() });
     $("askInput").value = "";
     setStatus(`Offline (${e.message}). Saved on this phone.`, "err");
   } finally {
@@ -1306,7 +1309,7 @@ function start() {
   showTab(location.hash.slice(1) || "today", { push: false });
 }
 async function boot() {
-  setQueue(getQueue());
+  paintQueue(queue.items());
   token = loadToken();
   if (token) { start(); return; }
   // A Google session cookie also works when the server has sign-in on.
