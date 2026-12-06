@@ -198,3 +198,74 @@ test("apiBase reroutes requests to the proxy, default stays GitHub", async () =>
   await gh2.getFile("tasks.md");
   assert.ok(fetch2.calls[0].url.startsWith("https://api.github.com/repos/"));
 });
+
+// For a file over 1 MB GitHub answers 200 with an empty content, encoding
+// "none", and the real sha. Decoded as base64 that is an empty file, and a
+// write built on it replaces the whole file with what the transform made from
+// nothing. GitHub accepts that write, because the sha is right.
+const OVER_1MB = { content: "", encoding: "none", sha: "big1", size: 1200000 };
+const ZERO_BYTES = { content: "", encoding: "base64", sha: "empty1", size: 0 };
+
+// The message is what the user reads in the status line. It has to name the
+// file and give the reason. The wording is free.
+function unreadable(path) {
+  return (err) => {
+    assert.ok(err.message.includes(path), `the message names the file, got: ${err.message}`);
+    assert.match(err.message, /large|encoding/i);
+    return true;
+  };
+}
+
+test("getFile rejects when GitHub leaves the content out of a file over 1 MB", async () => {
+  const gh = new GitHubClient(CFG, fakeFetch([{ status: 200, body: OVER_1MB }]));
+  await assert.rejects(() => gh.getFile("tasks.md"), unreadable("tasks.md"), "an empty read came back as if the file were empty");
+});
+
+test("getFile rejects an encoding other than base64", async () => {
+  const gh = new GitHubClient(CFG, fakeFetch([
+    { status: 200, body: { content: "text", encoding: "utf-8", sha: "s1" } },
+  ]));
+  await assert.rejects(() => gh.getFile("tasks.md"), unreadable("tasks.md"), "content that is not base64 was decoded as base64");
+});
+
+test("getFile rejects an answer with no content string, and names the file", async () => {
+  const gh = new GitHubClient(CFG, fakeFetch([
+    { status: 200, body: { sha: "s1" } },
+    { status: 200, body: { content: null, encoding: "base64", sha: "s1" } },
+  ]));
+  await assert.rejects(() => gh.getFile("tasks.md"), unreadable("tasks.md"));
+  await assert.rejects(() => gh.getFile("tasks.md"), unreadable("tasks.md"));
+});
+
+test("mutateFile on a file over 1 MB rejects, never runs the transform, and sends no PUT", async () => {
+  const fetch = fakeFetch([
+    { status: 200, body: OVER_1MB },
+    { status: 200, body: {} }, // GitHub would accept the write
+  ]);
+  const gh = new GitHubClient(CFG, fetch);
+  const seen = [];
+  const addTask = (c) => { seen.push(c); return c + "- [ ] one new task\n"; };
+  await assert.rejects(() => gh.mutateFile("tasks.md", addTask, "msg"), unreadable("tasks.md"), "the write went through on an empty read");
+  assert.deepEqual(seen, [], "the transform never runs on a stand-in for the file");
+  assert.ok(!fetch.calls.some((c) => c.opts.method === "PUT"), "no PUT sent");
+});
+
+test("getFile reads a zero-byte file as an empty string with its sha", async () => {
+  const gh = new GitHubClient(CFG, fakeFetch([{ status: 200, body: ZERO_BYTES }]));
+  const file = await gh.getFile("notes.md");
+  assert.equal(file.content, "");
+  assert.equal(file.sha, "empty1");
+});
+
+test("mutateFile can write to a zero-byte file", async () => {
+  const fetch = fakeFetch([
+    { status: 200, body: ZERO_BYTES },
+    { status: 200, body: {} },
+  ]);
+  const gh = new GitHubClient(CFG, fetch);
+  const written = await gh.mutateFile("notes.md", (c) => c + "first line\n", "msg");
+  const put = JSON.parse(fetch.calls[1].opts.body);
+  assert.equal(written, "first line\n");
+  assert.equal(b64ToUtf8(put.content), "first line\n");
+  assert.equal(put.sha, "empty1");
+});

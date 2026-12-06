@@ -48,6 +48,13 @@ export class GitHubClient {
     const res = await this.request(`${this.contentsPath(path)}?ref=${encodeURIComponent(this.cfg.branch)}`);
     if (!res.ok) throw new Error(`read ${path} failed (${res.status})`);
     const body = await res.json();
+    // For a file over 1 MB GitHub answers 200 with empty content, encoding
+    // "none", and the real sha. Read as base64 that is an empty file, and a
+    // write built on it would replace the whole file. No status code in the
+    // message: the app reads "(404)" as a missing file.
+    if (typeof body.content !== "string" || (body.encoding !== undefined && body.encoding !== "base64")) {
+      throw new Error(`read ${path} failed: the file is too large or its encoding is not base64`);
+    }
     return { content: b64ToUtf8(body.content), sha: body.sha };
   }
 
