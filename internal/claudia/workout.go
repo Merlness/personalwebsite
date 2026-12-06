@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"personalwebsite/internal/lifeorg"
 )
 
 const (
@@ -100,7 +102,7 @@ func LedgerLabel(plan, todayWorkout string) string {
 // (the app may have logged it with loads first), it writes nothing.
 func fileLedger(ctx context.Context, f Files, label string, now time.Time) error {
 	day := dayOf(now)
-	_, err := updateIf(ctx, f, pathWorkoutLedger, "claudia: workout "+day, func(old string) (string, bool) {
+	_, err := lifeorg.Update(ctx, f, pathWorkoutLedger, "claudia: workout "+day, func(old string) (string, bool) {
 		for _, l := range strings.Split(old, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(l), "## "+day+" | ") {
 				return "", false

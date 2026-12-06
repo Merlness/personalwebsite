@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
+
+	"personalwebsite/internal/lifeorg"
 )
 
 func TestWritableAllowlist(t *testing.T) {
@@ -47,18 +50,60 @@ func TestSafeReadRejectsNonCanonicalAndTraversal(t *testing.T) {
 	}
 }
 
+// fakeStore is an in-memory stand-in for the organizer repo. Like GitHub, it
+// gives every file version an opaque version string and refuses a write that
+// does not name the version it replaces.
 type fakeStore struct {
 	files map[string]string
-	puts  []Written
+	// puts holds every write the store accepted through PutVersion, in order.
+	puts []Written
+	// beforeWrite, when set, runs at the start of every PutVersion, before the
+	// version check. A test uses it to play another writer (the phone app, a
+	// scheduled job) that commits between the agent's read and its write, by
+	// changing files directly.
+	beforeWrite func(path string)
+}
+
+// versionOf is the version of one file content. It is derived from the
+// content, the way a git blob sha is, so a test that changes files directly
+// also moves the version.
+func versionOf(content string) string {
+	return fmt.Sprintf("v-%x", sha256.Sum256([]byte(content)))
 }
 
 func (f *fakeStore) Get(_ context.Context, p string) (string, error) {
-	return f.files[p], nil
+	content, ok := f.files[p]
+	if !ok {
+		return "", fmt.Errorf("get %s: not found", p)
+	}
+	return content, nil
 }
-func (f *fakeStore) Put(_ context.Context, p, content, _ string) error {
+
+// GetVersion returns a file with its version. A missing file is not an error.
+func (f *fakeStore) GetVersion(_ context.Context, p string) (content, version string, err error) {
+	content, ok := f.files[p]
+	if !ok {
+		return "", "", nil
+	}
+	return content, versionOf(content), nil
+}
+
+// PutVersion writes only when the file is still at version. An empty version
+// means create: it writes only when the file does not exist.
+func (f *fakeStore) PutVersion(_ context.Context, p, content, version, _ string) (string, error) {
+	if f.beforeWrite != nil {
+		f.beforeWrite(p)
+	}
+	current := ""
+	if existing, ok := f.files[p]; ok {
+		current = versionOf(existing)
+	}
+	if version != current {
+		return "", fmt.Errorf("put %s: %w", p, lifeorg.ErrConflict)
+	}
 	f.files[p] = content
 	f.puts = append(f.puts, Written{Path: p, Content: content})
-	return nil
+	return versionOf(content), nil
 }
 
 // List returns the direct children of dir, the way lifeorg.Client does:

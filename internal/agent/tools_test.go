@@ -4,19 +4,181 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
-func runTool(t *testing.T, store *fakeStore, name string, input any) (string, bool, []Written) {
+// toolCall is one tool the scripted model asks for.
+type toolCall struct {
+	name  string
+	input any
+	// meanwhile runs after the previous tool call finished and before this
+	// one starts. It is where another writer changes a file while the model
+	// is still thinking.
+	meanwhile func()
+}
+
+// toolResult is what the agent told the model about one tool call.
+type toolResult struct {
+	text  string
+	isErr bool
+}
+
+// scriptedModel is a fake Anthropic API. On each request of a run it asks for
+// the next tool call of the script, and after the last one it ends the turn.
+// It records the tool result the agent sends back for each call, so a test
+// sees exactly what the model would see. It answers a streaming request with
+// server-sent events and a plain request with JSON.
+type scriptedModel struct {
+	t       *testing.T
+	calls   []toolCall
+	served  int
+	results []toolResult
+}
+
+// newScriptedAgent returns a real Agent over store whose model is scripted.
+func newScriptedAgent(t *testing.T, store *fakeStore) (*Agent, *scriptedModel) {
 	t.Helper()
-	b, err := json.Marshal(input)
-	if err != nil {
-		t.Fatal(err)
+	m := &scriptedModel{t: t}
+	srv := httptest.NewServer(m)
+	t.Cleanup(srv.Close)
+	return newTestAgent(srv.URL, store), m
+}
+
+func (m *scriptedModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Stream   bool `json:"stream"`
+		Messages []struct {
+			Content []struct {
+				Type    string `json:"type"`
+				IsError bool   `json:"is_error"`
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+			} `json:"content"`
+		} `json:"messages"`
 	}
-	var written []Written
-	out, isErr := (&Agent{Store: store}).execTool(context.Background(), name, b, &written)
-	return out, isErr, written
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		m.t.Errorf("scripted model: bad request body: %v", err)
+		http.Error(w, "{}", http.StatusBadRequest)
+		return
+	}
+	// Every request after the first carries the result of the last tool call.
+	if m.served > 0 && len(req.Messages) > 0 {
+		for _, block := range req.Messages[len(req.Messages)-1].Content {
+			if block.Type != "tool_result" {
+				continue
+			}
+			var text []string
+			for _, c := range block.Content {
+				text = append(text, c.Text)
+			}
+			m.results = append(m.results, toolResult{text: strings.Join(text, "\n"), isErr: block.IsError})
+		}
+	}
+
+	var content map[string]any
+	stop := "end_turn"
+	if m.served < len(m.calls) {
+		call := m.calls[m.served]
+		if call.meanwhile != nil {
+			call.meanwhile()
+		}
+		content = map[string]any{"type": "tool_use", "id": fmt.Sprintf("toolu_%d", m.served), "name": call.name, "input": call.input}
+		stop = "tool_use"
+		m.served++
+	} else {
+		content = map[string]any{"type": "text", "text": "Done."}
+	}
+
+	if !req.Stream {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{
+			"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
+			"stop_reason": stop, "content": []any{content},
+			"usage": map[string]int{"input_tokens": 1, "output_tokens": 1},
+		})
+		return
+	}
+
+	// The streamed form: the block starts empty and its body arrives as one delta.
+	start, delta := map[string]any{"type": "text", "text": ""}, map[string]any{"type": "text_delta", "text": "Done."}
+	if stop == "tool_use" {
+		input, _ := json.Marshal(content["input"])
+		start = map[string]any{"type": "tool_use", "id": content["id"], "name": content["name"], "input": map[string]any{}}
+		delta = map[string]any{"type": "input_json_delta", "partial_json": string(input)}
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	for _, ev := range []map[string]any{
+		{"type": "message_start", "message": map[string]any{
+			"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
+			"content": []any{}, "stop_reason": nil, "usage": map[string]int{"input_tokens": 1, "output_tokens": 0},
+		}},
+		{"type": "content_block_start", "index": 0, "content_block": start},
+		{"type": "content_block_delta", "index": 0, "delta": delta},
+		{"type": "content_block_stop", "index": 0},
+		{"type": "message_delta", "delta": map[string]any{"stop_reason": stop}, "usage": map[string]int{"output_tokens": 1}},
+		{"type": "message_stop"},
+	} {
+		b, _ := json.Marshal(ev)
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev["type"], b)
+	}
+	w.(http.Flusher).Flush()
+}
+
+func (m *scriptedModel) script(calls []toolCall) {
+	m.calls, m.served, m.results = calls, 0, nil
+}
+
+func (m *scriptedModel) answered() []toolResult {
+	m.t.Helper()
+	if len(m.results) != len(m.calls) {
+		m.t.Fatalf("the run answered %d of %d tool calls: %+v", len(m.results), len(m.calls), m.results)
+	}
+	return m.results
+}
+
+// run plays one Agent.Run in which the model makes the given tool calls in
+// order. It returns what the model was told about each call, and the files
+// the run reports as written.
+func (m *scriptedModel) run(ag *Agent, calls ...toolCall) ([]toolResult, []Written) {
+	m.t.Helper()
+	m.script(calls)
+	_, written, err := ag.Run(context.Background(), nil, "go")
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	return m.answered(), written
+}
+
+// stream is run through Agent.Stream. It also returns the events the phone
+// would receive.
+func (m *scriptedModel) stream(ag *Agent, calls ...toolCall) ([]toolResult, []Written, []Event) {
+	m.t.Helper()
+	m.script(calls)
+	var events []Event
+	_, written, err := ag.Stream(context.Background(), nil, "go", func(e Event) { events = append(events, e) })
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	return m.answered(), written, events
+}
+
+// runTools plays the tool calls of one agent run against store.
+func runTools(t *testing.T, store *fakeStore, calls ...toolCall) ([]toolResult, []Written) {
+	t.Helper()
+	ag, model := newScriptedAgent(t, store)
+	return model.run(ag, calls...)
+}
+
+// runTool runs one tool call the way the model reaches it: through Agent.Run.
+// out and isErr are the tool result the model receives.
+func runTool(t *testing.T, store *fakeStore, name string, input any) (out string, isErr bool, written []Written) {
+	t.Helper()
+	results, written := runTools(t, store, toolCall{name: name, input: input})
+	return results[0].text, results[0].isErr, written
 }
 
 const tasksDoc = "# Tasks\n\n## Business\n\n- [ ] Apply for the Verizon grant\n- [ ] Leg day Friday\n\n## Personal\n\n- [ ] Call Mom\n"

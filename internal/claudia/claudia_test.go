@@ -2,11 +2,14 @@ package claudia
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"personalwebsite/internal/lifeorg"
 )
 
 // at builds a Phoenix time on Friday 2026-12-04 unless a day offset is given.
@@ -35,13 +38,30 @@ Date: 2026-12-04 (Friday. Written by the cloud morning run, single pass.)
 1. **Kevin Devlin's Monday visit.** Still send the confirmation?
 `
 
+// memFiles is an in-memory stand-in for the life-organizer repo. Like GitHub,
+// it gives every file version an opaque version string and refuses a write
+// that does not name the version it replaces.
 type memFiles struct {
 	files map[string]string
-	fail  bool
-	puts  int
+	// fail makes every read and write answer like a GitHub outage.
+	fail bool
+	// puts counts the writes the store accepted through PutVersion.
+	puts int
+	// beforeWrite, when set, runs at the start of every PutVersion, before the
+	// version check. A test uses it to play another writer (the phone app, a
+	// routine, another session) that commits between the bot's read and the
+	// bot's write, by changing files directly.
+	beforeWrite func(path string)
 }
 
 func newMemFiles() *memFiles { return &memFiles{files: map[string]string{}} }
+
+// versionOf is the version of one file content. It is derived from the
+// content, the way a git blob sha is, so a test that changes files directly
+// also moves the version.
+func versionOf(content string) string {
+	return fmt.Sprintf("v-%x", sha256.Sum256([]byte(content)))
+}
 
 func (m *memFiles) Get(_ context.Context, path string) (string, error) {
 	if m.fail {
@@ -54,13 +74,37 @@ func (m *memFiles) Get(_ context.Context, path string) (string, error) {
 	return c, nil
 }
 
-func (m *memFiles) Put(_ context.Context, path, content, _ string) error {
+// GetVersion returns a file with its version. A missing file is not an error.
+func (m *memFiles) GetVersion(_ context.Context, path string) (content, version string, err error) {
 	if m.fail {
-		return errors.New("put " + path + ": status 503")
+		return "", "", errors.New("get " + path + ": status 503")
+	}
+	c, ok := m.files[path]
+	if !ok {
+		return "", "", nil
+	}
+	return c, versionOf(c), nil
+}
+
+// PutVersion writes only when the file is still at version. An empty version
+// means create: it writes only when the file does not exist.
+func (m *memFiles) PutVersion(_ context.Context, path, content, version, _ string) (string, error) {
+	if m.fail {
+		return "", errors.New("put " + path + ": status 503")
+	}
+	if m.beforeWrite != nil {
+		m.beforeWrite(path)
+	}
+	current := ""
+	if existing, ok := m.files[path]; ok {
+		current = versionOf(existing)
+	}
+	if version != current {
+		return "", fmt.Errorf("put %s: %w", path, lifeorg.ErrConflict)
 	}
 	m.puts++
 	m.files[path] = content
-	return nil
+	return versionOf(content), nil
 }
 
 func (m *memFiles) List(_ context.Context, dir string) ([]string, error) {

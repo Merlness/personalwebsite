@@ -7,13 +7,18 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"personalwebsite/internal/lifeorg"
 )
 
 // Files is the storage seam over the life-organizer repo. lifeorg.Client is
-// the real implementation.
+// the real implementation. A write names the version of the file it replaces
+// (see lifeorg.Client.PutVersion), so the store refuses content that was
+// computed from an older read.
 type Files interface {
 	Get(ctx context.Context, path string) (string, error)
-	Put(ctx context.Context, path, content, message string) error
+	GetVersion(ctx context.Context, path string) (content, version string, err error)
+	PutVersion(ctx context.Context, path, content, version, message string) (newVersion string, err error)
 	List(ctx context.Context, dir string) ([]string, error)
 }
 
@@ -66,32 +71,11 @@ func notFound(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "not found")
 }
 
-// update reads a file, applies edit, and writes it back. A missing file is
-// passed to edit as an empty string. One retry covers a write that raced
-// another commit to the same file.
+// update is lifeorg.Update for an edit that always writes. The edit can run
+// more than once, so it must be safe to run again on newer content.
 func update(ctx context.Context, f Files, path, message string, edit func(old string) string) error {
-	_, err := updateIf(ctx, f, path, message, func(old string) (string, bool) { return edit(old), true })
+	_, err := lifeorg.Update(ctx, f, path, message, func(old string) (string, bool) { return edit(old), true })
 	return err
-}
-
-// updateIf is update with a way out: when edit returns false, nothing is
-// written and wrote is false.
-func updateIf(ctx context.Context, f Files, path, message string, edit func(old string) (string, bool)) (wrote bool, err error) {
-	var last error
-	for range 2 {
-		old, err := f.Get(ctx, path)
-		if err != nil && !notFound(err) {
-			return false, err
-		}
-		next, ok := edit(old)
-		if !ok {
-			return false, nil
-		}
-		if last = f.Put(ctx, path, next, message); last == nil {
-			return true, nil
-		}
-	}
-	return false, last
 }
 
 // oneLine flattens a message to a single line and bounds its length, so it
@@ -348,7 +332,7 @@ func fileScore(ctx context.Context, f Files, d DayScore, now time.Time) error {
 // already has a line for the same day: one receipt per person per day, so a
 // repeat tap, a retry, or a restart never adds a second line.
 func fileContacted(ctx context.Context, f Files, c ContactLine) error {
-	_, err := updateIf(ctx, f, pathContacted, "claudia: contacted "+Slug(c.Name), func(old string) (string, bool) {
+	_, err := lifeorg.Update(ctx, f, pathContacted, "claudia: contacted "+Slug(c.Name), func(old string) (string, bool) {
 		slug := Slug(c.Name)
 		for _, prev := range ParseContacted(old, c.Day) {
 			if Slug(prev.Name) == slug {

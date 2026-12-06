@@ -7,12 +7,15 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
 	"time"
 
 	"github.com/anthropics/anthropic-sdk-go"
+
+	"personalwebsite/internal/lifeorg"
 )
 
 const maxIterations = 8
@@ -22,10 +25,92 @@ const maxIterations = 8
 const DefaultModel = "claude-haiku-5-5"
 
 // FileStore is the storage seam; lifeorg.Client is the real implementation.
+// A write names the version of the file it replaces (see
+// lifeorg.Client.PutVersion), so the store refuses content that was computed
+// from an older read.
 type FileStore interface {
 	Get(ctx context.Context, path string) (string, error)
-	Put(ctx context.Context, path, content, message string) error
+	GetVersion(ctx context.Context, path string) (content, version string, err error)
+	PutVersion(ctx context.Context, path, content, version, message string) (newVersion string, err error)
 	List(ctx context.Context, dir string) ([]string, error)
+}
+
+// runFiles is the store as one Run or Stream call writes to it. It remembers
+// the version of each file the model knows in this run, so write_file, which
+// sends a whole file the model composed some calls ago, can name the version
+// that content was derived from.
+//
+// Each run makes its own. The Agent is shared across requests, and what one
+// request read says nothing about what the next one knows.
+type runFiles struct {
+	store FileStore
+	// seen maps a path to the version of the file the model knows in full:
+	// the one read_file showed it, the one its own write_file produced, or
+	// the one its own edit_file produced from a version it already knew. An
+	// empty version means read_file found no file. A path that is absent is
+	// a file the model does not know.
+	seen map[string]string
+}
+
+func newRunFiles(store FileStore) *runFiles {
+	return &runFiles{store: store, seen: map[string]string{}}
+}
+
+// known returns the version of path the model knows in full. ok is false for
+// a file the model does not know. An empty version with ok true is a file
+// that read_file found missing.
+func (f *runFiles) known(path string) (version string, ok bool) {
+	version, ok = f.seen[path]
+	return version, ok
+}
+
+// readForModel returns a file for read_file, which shows the content to the
+// model, and remembers its version. found is false when the file does not
+// exist.
+func (f *runFiles) readForModel(ctx context.Context, path string) (content string, found bool, err error) {
+	content, version, err := f.store.GetVersion(ctx, path)
+	if err != nil {
+		return "", false, err
+	}
+	f.seen[path] = version
+	return content, version != "", nil
+}
+
+// GetVersion reads through to the store and remembers nothing. edit_file
+// reads through here, and the model does not see that content; readForModel
+// is the read that the model sees.
+func (f *runFiles) GetVersion(ctx context.Context, path string) (content, version string, err error) {
+	return f.store.GetVersion(ctx, path)
+}
+
+// PutVersion is the write of edit_file, which lifeorg.Update makes with the
+// version it just read. An edit changes part of a file, so the model knows
+// the result in full only when it knew the version the edit replaced. An
+// edit of a file the model never read, or one that landed on a change the
+// model never saw, leaves seen as it was, and a later write_file is refused
+// until the model reads the file.
+func (f *runFiles) PutVersion(ctx context.Context, path, content, version, message string) (newVersion string, err error) {
+	newVersion, err = f.store.PutVersion(ctx, path, content, version, message)
+	if err != nil {
+		return "", err
+	}
+	if seen, ok := f.known(path); ok && seen == version {
+		f.seen[path] = newVersion
+	}
+	return newVersion, nil
+}
+
+// write is the write of write_file. It replaces the version the model knows,
+// or creates the file when the model knows none, and it always remembers the
+// version it produced: the model supplied all of the content.
+func (f *runFiles) write(ctx context.Context, path, content, message string) error {
+	version, _ := f.known(path)
+	newVersion, err := f.store.PutVersion(ctx, path, content, version, message)
+	if err != nil {
+		return err
+	}
+	f.seen[path] = newVersion
+	return nil
 }
 
 type Turn struct {
@@ -267,6 +352,7 @@ func (a *Agent) Stream(ctx context.Context, history []Turn, message string, emit
 
 func (a *Agent) loop(ctx context.Context, history []Turn, message string, next fetch, emit func(Event)) (string, []Written, error) {
 	params := a.params(history, message)
+	files := newRunFiles(a.Store)
 
 	var written []Written
 	for i := 0; i < maxIterations; i++ {
@@ -286,7 +372,7 @@ func (a *Agent) loop(ctx context.Context, history []Turn, message string, next f
 				input := []byte(variant.JSON.Input.Raw())
 				emit(stepEvent(variant.Name, input))
 				before := len(written)
-				out, isErr := a.execTool(ctx, variant.Name, input, &written)
+				out, isErr := a.execTool(ctx, files, variant.Name, input, &written)
 				for _, w := range written[before:] {
 					emit(Event{Type: EventWritten, Path: w.Path, Content: w.Content})
 				}
@@ -324,7 +410,11 @@ func stepEvent(name string, input []byte) Event {
 	return Event{Type: EventStep, Text: label + " " + in.Path, Path: in.Path}
 }
 
-func (a *Agent) execTool(ctx context.Context, name string, input []byte, written *[]Written) (string, bool) {
+// execTool runs one tool call and returns the tool result and whether it is
+// an error. files is the run's own view of the store; every write goes
+// through it. search and list_dir read the store directly, so they never
+// count as the model having read a file.
+func (a *Agent) execTool(ctx context.Context, files *runFiles, name string, input []byte, written *[]Written) (string, bool) {
 	switch name {
 	case "list_dir":
 		var in struct{ Path string }
@@ -347,9 +437,12 @@ func (a *Agent) execTool(ctx context.Context, name string, input []byte, written
 		if in.Path == "" || !safeRead(in.Path) {
 			return "path not allowed", true
 		}
-		content, err := a.Store.Get(ctx, in.Path)
+		content, found, err := files.readForModel(ctx, in.Path)
 		if err != nil {
 			return err.Error(), true
+		}
+		if !found {
+			return "get " + in.Path + ": not found", true
 		}
 		return content, false
 	case "write_file":
@@ -363,8 +456,21 @@ func (a *Agent) execTool(ctx context.Context, name string, input []byte, written
 		if in.Message == "" {
 			in.Message = "organizer agent edit"
 		}
-		if err := a.Store.Put(ctx, in.Path, in.Content, in.Message); err != nil {
-			return err.Error(), true
+		// The content is a whole file the model composed from what it last
+		// knew, so it may only replace that version. A file the model does
+		// not know has no version to name, and the write can only create it.
+		// The store's own error closes each refusal, so a refusal that is not
+		// what it looks like can still be traced.
+		_, known := files.known(in.Path)
+		if err := files.write(ctx, in.Path, in.Content, in.Message); err != nil {
+			switch {
+			case !errors.Is(err, lifeorg.ErrConflict):
+				return err.Error(), true
+			case known:
+				return fmt.Sprintf("%s changed since you last read or wrote it, so nothing was written. Read it again with read_file, then send the change again. (%v)", in.Path, err), true
+			default:
+				return fmt.Sprintf("%s already exists and you have not read it, so nothing was written. Read it with read_file first, or change part of it with edit_file. (%v)", in.Path, err), true
+			}
 		}
 		*written = append(*written, Written{Path: in.Path, Content: in.Content})
 		return "wrote " + in.Path, false
@@ -384,23 +490,33 @@ func (a *Agent) execTool(ctx context.Context, name string, input []byte, written
 		if in.OldText == "" {
 			return "old_text is empty. Copy the exact text to replace from read_file or search.", true
 		}
-		content, err := a.Store.Get(ctx, in.Path)
-		if err != nil {
-			return err.Error(), true
-		}
-		switch n := strings.Count(content, in.OldText); n {
-		case 1:
-		case 0:
-			return "old_text was not found in " + in.Path + ". Read the file and copy the text exactly, including spaces and line breaks.", true
-		default:
-			return fmt.Sprintf("old_text occurs %d times in %s. Add more of the surrounding lines so it matches exactly once.", n, in.Path), true
-		}
-		updated := strings.Replace(content, in.OldText, in.NewText, 1)
 		if in.Message == "" {
 			in.Message = "organizer agent edit"
 		}
-		if err := a.Store.Put(ctx, in.Path, updated, in.Message); err != nil {
+		// The replacement is applied to the file as it is at the write. When
+		// another writer gets in first, lifeorg.Update reads the new content
+		// and runs this again, so updated and unclear are always about the
+		// content of the last attempt.
+		var updated, unclear string
+		wrote, err := lifeorg.Update(ctx, files, in.Path, in.Message, func(content string) (string, bool) {
+			switch n := strings.Count(content, in.OldText); n {
+			case 1:
+				updated = strings.Replace(content, in.OldText, in.NewText, 1)
+				return updated, true
+			case 0:
+				unclear = "old_text was not found in " + in.Path + ". Read the file and copy the text exactly, including spaces and line breaks."
+			default:
+				unclear = fmt.Sprintf("old_text occurs %d times in %s. Add more of the surrounding lines so it matches exactly once.", n, in.Path)
+			}
+			return "", false
+		})
+		switch {
+		case errors.Is(err, lifeorg.ErrConflict):
+			return fmt.Sprintf("%s kept changing while the edit was applied, so nothing was written. Send the edit again. (%v)", in.Path, err), true
+		case err != nil:
 			return err.Error(), true
+		case !wrote:
+			return unclear, true
 		}
 		*written = append(*written, Written{Path: in.Path, Content: updated})
 		return "edited " + in.Path, false
