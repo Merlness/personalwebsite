@@ -6,12 +6,40 @@
   function dusk() {
     ticking = false;
     var room = root.scrollHeight - window.innerHeight;
-    root.style.setProperty('--dusk', room > 40 ? Math.min(1, window.scrollY / room).toFixed(3) : '0');
+    document.body.style.setProperty('--dusk', room > 40 ? Math.min(1, window.scrollY / room).toFixed(3) : '0');
   }
   window.addEventListener('scroll', function () {
     if (!ticking) { ticking = true; requestAnimationFrame(dusk); }
   }, { passive: true });
   dusk();
+
+  // The route on the Journeys list draws itself once, when it comes into view.
+  var maps = document.querySelectorAll('.trip-map');
+  if (maps.length && 'IntersectionObserver' in window) {
+    var watch = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.classList.add('drawn'); watch.unobserve(entry.target); }
+      });
+    }, { threshold: 0.4 });
+    Array.prototype.forEach.call(maps, function (map) { watch.observe(map); });
+  } else {
+    Array.prototype.forEach.call(maps, function (map) { map.classList.add('drawn'); });
+  }
+
+  // A photo that leads to a page: load its large copy as soon as the visitor
+  // reaches for it, so it is there when it lands at the top of that page.
+  function fetchLarge(e) {
+    var card = e.target.closest && e.target.closest('.card, .entry, .onward');
+    var img = card && card.querySelector('.card-frame img');
+    if (!img || img.dataset.ahead) return;
+    img.dataset.ahead = '1';
+    var large = new Image();
+    large.sizes = '(max-width: 700px) 150vw, 100vw';
+    large.srcset = img.srcset;
+  }
+  ['pointerover', 'touchstart', 'focusin'].forEach(function (type) {
+    document.addEventListener(type, fetchLarge, { passive: true });
+  });
 
   // Petals: October 27 to November 2, or any day with ?ofrenda in the address.
   var now = new Date(), month = now.getMonth() + 1, day = now.getDate();

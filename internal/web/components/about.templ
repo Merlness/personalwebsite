@@ -1,7 +1,7 @@
 package components
 
 templ About() {
-	@Layout("About Me | Merl Martin") {
+	@Layout(Page{Title: "About Me | Merl Martin", Description: "Photographer, engineer, former physics teacher.", Path: "/about/"}) {
 		<div class="max-w-4xl mx-auto space-y-12 px-4 md:px-0">
 			<div>
 				<img src="/assets/aboutme/profile.jpg" alt="Merl Martin" class="w-full md:w-96 h-auto md:h-96 mx-auto mb-4 object-contain"/>

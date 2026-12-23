@@ -1,7 +1,10 @@
 package components
 
 templ Home() {
-	@Layout("Personal Website") {
+	@Layout(Page{
+		Title: "Merl Martin", Path: "/", Home: true,
+		Description: "Merl Martin: photographer, engineer, former physics teacher. Landscapes, wildlife, the night sky, and trips you can follow on a map.",
+	}) {
 		<link href={ "/assets/css/chart.css?v=" + assetVersion } rel="stylesheet"/>
 		<script>try { if (location.hash === "#cover") sessionStorage.removeItem("firstLight"); if (sessionStorage.getItem("firstLight")) document.documentElement.classList.add("sc-seen"); } catch (e) {}</script>
 		<div class="sc-cover" id="cover">
@@ -18,8 +21,9 @@ templ Home() {
 			</div>
 		</div>
 		<div class="sc">
+			<h1 class="sr-only">Merl Martin</h1>
 			<div class="stage" id="chart" tabindex="-1">
-				<svg class="chart" viewBox="0 0 1000 1000" role="img" aria-label="Star chart. Each constellation opens a part of the site.">
+				<svg class="chart" viewBox="0 0 1000 1000" role="group" aria-label="Star chart. Each constellation opens a part of the site.">
 					<defs>
 						<radialGradient id="way" cx="50%" cy="50%" r="50%">
 							<stop offset="0" stop-color="#f4b223" stop-opacity="0.34"></stop>
@@ -62,7 +66,7 @@ templ Home() {
 					<h2 id="p-title">Photography</h2>
 					<p id="p-text">Landscapes, wildlife, and the night sky.</p>
 					<dl class="mono" id="p-data"></dl>
-					<a class="go mono" id="p-go" href="/portfolio">Open the plates →</a>
+					<a class="go mono" id="p-go" href="/portfolio/">Open the plates →</a>
 					<div class="moon mono">
 						<svg id="moon" width="34" height="34" viewBox="-17 -17 34 34" aria-hidden="true"></svg>
 						<span><span id="moon-text">Moon tonight</span><br/><span id="readout"></span></span>
@@ -71,14 +75,14 @@ templ Home() {
 			</div>
 			<p class="motto">No soy de aquí, <span>ni soy de allá.</span></p>
 			<ul class="list mono" aria-label="Site sections">
-				<li><a href="/portfolio">Photography</a></li>
-				<li><a href="/journeys">Journeys</a></li>
-				<li><a href="/blog">Journal</a></li>
-				<li><a href="https://bennusystems.com">Tech</a></li>
-				<li><a href="/about">About</a></li>
+				<li><a href="/portfolio/">Photography</a></li>
+				<li><a href="/journeys/">Journeys</a></li>
+				<li><a href="/blog/">Journal</a></li>
+				<li><a href="https://bennusystems.com" title="Opens bennusystems.com">Tech<span class="sr-only">, opens bennusystems.com</span></a></li>
+				<li><a href="/about/">About</a></li>
 			</ul>
 		</div>
 		<div class="sc-fade" aria-hidden="true"></div>
-		<script defer src={ "/assets/js/chart.js?v=" + assetVersion }></script>
+		<script defer src={ "/assets/js/chart.js?v=" + assetVersion } onerror="document.documentElement.classList.add('sc-seen')"></script>
 	}
 }

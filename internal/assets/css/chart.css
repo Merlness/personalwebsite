@@ -60,6 +60,7 @@
   padding: 1rem 1.8rem; cursor: pointer;
 }
 .btn:hover { background: #ffc94a; }
+.stage:focus { outline: none; } /* the script puts the keyboard here when the cover opens; it is not a control */
 .btn:focus-visible, a:focus-visible { outline: 2px solid var(--pink); outline-offset: 4px; }
 .skip { display: block; margin-top: 1.2rem; color: var(--dim); }
 /* First light. The chart stays hidden until the aperture sits on it: the
@@ -80,6 +81,8 @@ html.sc-hole .sc-cover::before {
   mask: radial-gradient(circle at var(--hx) var(--hy), transparent calc(var(--hr) - 1px), #000 var(--hr));
 }
 html.sc-seen .sc-cover { display: none; }
+/* Without the script there is nothing to open, so there is no cover. */
+html:not(.js) .sc-cover, html.ahead .sc-cover { display: none; }
 
 /* ---------- the chart ---------- */
 .sc .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 2vw; align-items: center; padding: 0 0 24px; max-width: 1280px; margin: 0 auto; }
@@ -112,19 +115,27 @@ a.con:focus-visible .hit { stroke: var(--pink); stroke-width: 2; stroke-dasharra
 .plate p { margin: 0 0 0.9rem; color: var(--dim); line-height: 1.5; }
 .plate dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0 0 1rem; color: var(--dim); }
 .plate dt { opacity: 0.7; } .plate dd { margin: 0; color: var(--paper); }
-.plate .go { color: var(--marigold); text-decoration: none; }
+.plate .go { display: inline-block; padding: 0.5rem 0; color: var(--marigold); text-decoration: none; }
 .moon { display: flex; align-items: center; gap: 0.8rem; margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--faint); color: var(--dim); }
 
 .motto { text-align: center; font-style: italic; font-size: clamp(1.2rem, 2.6vw, 1.8rem); padding: 10px 24px 6px; }
 .motto span { color: var(--marigold); }
 .list { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem 1.6rem; padding: 14px 24px 46px; margin: 0; list-style: none; }
 .sc .list a { color: inherit; }
-.list a { text-decoration: none; border-bottom: 1px solid var(--faint); padding-bottom: 2px; }
+.list a { text-decoration: none; border-bottom: 1px solid var(--faint); padding-bottom: 2px; position: relative; }
+.list a::after { content: ""; position: absolute; inset: -0.6rem -0.5rem; }
 
 @media (max-width: 860px) {
   .sc .stage { grid-template-columns: 1fr; padding: 0 0 16px; }
-  .con text { font-size: 22px; } .con .sub { font-size: 20px; } .tick { font-size: 18px; }
+  .con text { font-size: 31px; letter-spacing: 0.06em; } .con .sub { font-size: 30px; transform: translateY(12px); } .tick { font-size: 24px; }
+  .con-about text { transform: translateX(-34px); } .con-about .sub { transform: translate(-34px, 12px); }
+  .con-photo text, .con-journeys text { transform: translateY(-22px); } .con-photo .sub, .con-journeys .sub { transform: translateY(-10px); }
 }
+/* The whole chart fits on a laptop screen, under the header. The panel beside it
+   grows and shrinks with its text, so the chart holds its place at the top:
+   it must never move under the cursor. */
+@media (min-width: 861px) { .sc .chart { align-self: start; } }
+@media (min-width: 861px) { .chart { max-width: min(820px, max(420px, calc(100svh - 10.5rem))); } main:has(.sc) { padding-top: 1.5rem; } }
 @media (prefers-reduced-motion: reduce) {
   .field { animation: none; }
   .lens-button:is(:hover, :active) .lens { transform: none; }

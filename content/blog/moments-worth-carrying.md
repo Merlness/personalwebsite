@@ -2,6 +2,14 @@
 title: "Moments Worth Carrying"
 date: "2018-07-04"
 summary: "A Fourth of July on the Nushagak. Steam rising from mud, 40,000 pounds of salmon, sunset beers with the crew, and a near miss overboard."
+place: "Bristol Bay, Alaska"
+focus: "42% 42%"
+colors:
+  ground: "#1a0d16"
+  ink: "#f7e6d3"
+  soft: "#d9bfae"
+  accent: "#ff9a52"
+  line: "#4a2c3d"
 linked_photos:
   - "/assets/portfolio/Alaska/DSC06226.jpg"
   - "/assets/portfolio/Alaska/DSC06228.jpg"
@@ -9,7 +17,7 @@ linked_photos:
   - "/assets/portfolio/Alaska/DSC06289.jpg"
 ---
 
-![Sunset over the water](/assets/portfolio/Alaska/DSC06226.jpg)
+![Sunset over the water, with a skiff behind purple wildflowers](/assets/portfolio/Alaska/DSC06226.jpg)
 
 It was the Fourth of July and the sun came out unexpectedly. I hadn't been able to write for a bit and the last time I tried I was interrupted. I wanted to make sure the nuances were still fresh, so I sat down to write about memories from a few days ago. A truly beautiful time.
 
@@ -19,7 +27,7 @@ To set the scene I have to mention the days before. It had been our biggest day 
 
 Sometimes, due to several factors, there was a river nearby, the Wood River, that only opened on rare occasions. What made this special was that there could be many fish or no fish. It was like a gamble to go there because from where we were it was an hour-plus ride, so it wasn't exactly convenient.
 
-![River approach](/assets/portfolio/Alaska/DSC06228.jpg)
+![A crew in silhouette on a skiff at sunset, with mountains behind](/assets/portfolio/Alaska/DSC06228.jpg)
 
 On the Nushagak there were set physical locations where each skiff was registered in a very orderly fashion. If you went in the wrong place there was a big fine. The Wood River was said to be the Wild West. Anyone could take any spot. I had heard rumors of people even using weapons to claim specific locations.
 
@@ -28,7 +36,7 @@ We couldn't stay at our place on the point because it was so far away. We had to
 
 I should explain this mud.
 
-![Mudflats at low tide](/assets/portfolio/Alaska/DSC06278.jpg)
+![A man in a grey shirt looking out over a green field](/assets/portfolio/Alaska/DSC06278.jpg)
 
 The tide shift up near the pole is drastic. About 19 feet between high and low tide. Because the beach is so shallow, that 19-foot drop means the shoreline physically moves out three to four hundred feet, roughly four football fields of water just disappearing and reappearing every six hours. Every time you step in the mud it engulfs your foot halfway up to your knee. It makes a loud plop when you pull it out and sometimes kicks up right into your face. Walking is exhausting.
 
@@ -40,7 +48,7 @@ One day we had a minor miscalculation. One of our three boats was about to be st
 
 The next day was warm on the Nushagak. I woke up at 6 am to set with some of the crew, came back for coffee, then went to pick fish with everyone. It had been the largest day of the year so far. Nice and warm and not too sunny, a wonderful day to fish. I came back at about 11 PM and during that time in our lone boat we picked a little less than 20,000 pounds of fish. For our 3 boats combined we got close to 40,000 pounds.
 
-![Full nets](/assets/portfolio/Alaska/DSC06289.jpg)
+![A man with a red backpack in a green field, holding up a dark feather](/assets/portfolio/Alaska/DSC06289.jpg)
 
 There's nothing much to say about that except we were constantly doing something. Picking fish, moving the net, delivering to the tender, rinse and repeat all day.
 

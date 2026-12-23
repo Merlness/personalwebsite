@@ -19,8 +19,16 @@
   // grows to the size of its ring, and only then do the blades open on the
   // real chart. The rest of the page fades in around it.
   var lens = document.querySelector('.sc-cover .lens'), chartSvg = document.querySelector('.sc .chart');
+  var started = 0; // when the opening or a flight began
   var timers = [], steps = ['sc-going', 'sc-closing', 'sc-hole', 'sc-open'];
+  // While the cover is up, the keyboard stays on it: the page behind is inert.
+  var behind = [document.querySelector('body > header'), document.querySelector('.sc'), document.querySelector('body > footer')];
+  function hold(on) { behind.forEach(function (n) { if (n) n.inert = on; }); }
+  hold(!body.classList.contains('sc-seen'));
   function settle() {
+    try { sessionStorage.setItem('firstLight', '1'); } catch (e) {}
+    timers.forEach(clearTimeout);
+    hold(false);
     body.classList.add('sc-seen');
     steps.forEach(function (c) { body.classList.remove(c); });
     if (lens && lens.getAnimations) lens.getAnimations().forEach(function (a) { a.cancel(); });
@@ -29,6 +37,7 @@
   function open() {
     if (body.classList.contains('sc-going') || body.classList.contains('sc-seen')) return;
     try { sessionStorage.setItem('firstLight', '1'); } catch (e) {}
+    started = Date.now();
     if (calm || !lens || !lens.animate || !chartSvg) { settle(); return; }
     body.classList.add('sc-going', 'sc-closing');
     timers = [
@@ -53,6 +62,9 @@
     ];
   }
   if (openBtn) openBtn.addEventListener('click', open);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !body.classList.contains('sc-seen')) settle();
+  });
 
   // The name in the header goes back to the beginning: the cover closes again.
   function showCover() {
@@ -60,6 +72,7 @@
     timers.forEach(clearTimeout);
     if (lens && lens.getAnimations) lens.getAnimations().forEach(function (a) { a.cancel(); });
     body.classList.remove('sc-seen');
+    hold(true);
     steps.forEach(function (c) { body.classList.remove(c); });
     window.scrollTo(0, 0);
     if (openBtn) openBtn.focus();
@@ -87,32 +100,32 @@
   // a camera, a mountain range, an open notebook, code brackets, a telescope.
   // "lines" are separate strokes, each a list of star numbers.
   var parts = [
-    { id: 'photo', dive: [345, 336], title: 'Photography', sub: 'la cámara', href: '/portfolio', go: 'Open the plates →',
+    { id: 'photo', dive: [345, 336], title: 'Photography', sub: 'la cámara', href: '/portfolio/', go: 'Open the plates →',
       text: 'Landscapes, wildlife, and the night sky.',
       img: '/assets/portfolio/RoadTrip2020/DSC02738_w1600.jpg',
       data: [['Object', 'Comet NEOWISE'], ['Site', 'Sequoia, California'], ['Date', '2020 Jul 15']],
       stars: [[255, 285], [300, 285], [318, 256], [372, 256], [390, 285], [435, 285], [435, 385], [255, 385],
               [345, 303], [374, 320], [374, 352], [345, 369], [316, 352], [316, 320], [345, 336]],
       lines: [[0, 1, 2, 3, 4, 5, 6, 7, 0], [8, 9, 10, 11, 12, 13, 8]], lead: 14, label: [255, 215] },
-    { id: 'journeys', dive: [745, 250], title: 'Journeys', sub: 'el camino', href: '/journeys', go: 'Follow a route →',
+    { id: 'journeys', dive: [745, 250], title: 'Journeys', sub: 'el camino', href: '/journeys/', go: 'Follow a route →',
       text: 'Trips you can follow on a map, stop by stop.',
       img: '/assets/portfolio/RoadTrip2020/DSC00306_w1600.jpg',
       data: [['Object', 'Maroon Bells'], ['Trip', 'Road Trip 2020'], ['Odometer', '9,000 miles']],
       stars: [[585, 400], [650, 285], [690, 345], [745, 250], [825, 400], [632, 318], [650, 332], [668, 314], [722, 290], [745, 306], [768, 292]],
       lines: [[0, 1, 2, 3, 4], [5, 6, 7], [8, 9, 10]], lead: 3, label: [640, 205] },
-    { id: 'journal', dive: [300, 648], title: 'Journal', sub: 'el cuaderno', href: '/blog', go: 'Read the entries →',
+    { id: 'journal', dive: [300, 648], title: 'Journal', sub: 'el cuaderno', href: '/blog/', go: 'Read the entries →',
       text: 'Stories from the river, the road, and the wild.',
       img: '/assets/portfolio/Alaska/DSC05913_w1600.jpg',
       data: [['Object', 'Bristol Bay'], ['Season', 'Alaska, 2018'], ['Entries', '3']],
       stars: [[300, 590], [210, 565], [210, 680], [300, 705], [390, 680], [390, 565], [232, 610], [278, 622], [232, 645], [278, 657], [322, 622], [368, 610]],
       lines: [[0, 1, 2, 3, 0], [0, 5, 4, 3], [6, 7], [8, 9], [10, 11]], lead: 0, label: [205, 750] },
-    { id: 'tech', dive: [685, 695], title: 'Tech', sub: 'la máquina', href: 'https://bennusystems.com', go: 'See the work →',
-      text: 'Merl Martin is the founder and CEO of Bennu Systems, an AI advisory firm in Scottsdale, Arizona. A former physics teacher turned software craftsman, he helps companies use AI with real discipline and teaches their people to use it themselves. He also built Enki Follow Up, a follow-up app for networkers, now in development.',
+    { id: 'tech', dive: [685, 695], title: 'Tech', sub: 'la máquina', href: 'https://bennusystems.com', go: 'Open bennusystems.com ↗',
+      text: 'Merl Martin is the founder and CEO of Bennu Systems, an AI advisory firm in Scottsdale, Arizona. A former physics teacher turned software craftsman, he helps companies use AI with real discipline and teaches their people to use it themselves. He also built Enki Follow Up, a follow-up app for networkers, now on the App Store and Google Play.',
       img: '/assets/aboutme/headshot_w1600.jpg',
       data: [['Founder', 'Bennu Systems'], ['Field', 'AI advisory'], ['Base', 'Scottsdale, Arizona']],
       stars: [[630, 640], [585, 695], [630, 750], [700, 625], [670, 765], [740, 640], [785, 695], [740, 750]],
       lines: [[0, 1, 2], [3, 4], [5, 6, 7]], lead: 6, label: [640, 815] },
-    { id: 'about', dive: [626, 360], title: 'About', sub: 'el observador', href: '/about', go: 'Meet the observer →',
+    { id: 'about', dive: [626, 360], title: 'About', sub: 'el observador', href: '/about/', go: 'Meet the observer →',
       text: 'Physics teacher turned software craftsman.',
       img: '/assets/aboutme/profile_w600.jpg',
       data: [['Observer', 'Merl Martin'], ['Station', 'Scottsdale, Arizona'], ['Lat, Lon', '33.49° N, 111.93° W']],
@@ -123,7 +136,10 @@
   // Dive in: fly the chart into the clicked shape, then open its page.
   var chart = document.querySelector('.sc .chart'), wrap = document.querySelector('.sc');
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var going = null, waiting = [];
+  function later(fn, ms) { waiting.push(setTimeout(fn, ms)); }
   function leave(part) {
+    waiting.forEach(clearTimeout);
     if (part.href.charAt(0) === '/') { try { sessionStorage.setItem('arrive', part.id); } catch (e) {} }
     window.location.href = part.href;
   }
@@ -133,29 +149,33 @@
   var flights = { journal: 1250 };
   function dive(e, part) {
     if (calm || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return; // plain link
+    if (!e.detail) return; // the Enter key goes straight to the page
     e.preventDefault();
-    if (wrap.classList.contains('acting') || wrap.classList.contains('diving')) return;
+    if (going) { e.preventDefault(); return; } // the second click is taken below
     // First a short action in the shape itself, then the dive.
     var link = e.currentTarget, act = el('g', { class: 'act act-' + part.id }, link);
     (acts[part.id] || function () {})(act, part);
     wrap.classList.add('acting');
+    waiting = [];
+    started = Date.now();
+    later(function () { going = part; }, 0);
     // Photography does not dive. The shutter closes, and one flash grows out
     // of the lens until it covers the screen. The portfolio fades in from it.
     if (part.id === 'photo') {
-      setTimeout(function () {
+      later(function () {
         var c = chartSvg.getBoundingClientRect(), flash = document.createElement('div');
         flash.className = 'sc-flash';
         flash.style.setProperty('--fx', (c.left + part.dive[0] / 1000 * c.width) + 'px');
         flash.style.setProperty('--fy', (c.top + part.dive[1] / 1000 * c.height) + 'px');
         document.body.appendChild(flash);
       }, 210);
-      setTimeout(function () { leave(part); }, 620);
+      later(function () { leave(part); }, 620);
       return;
     }
     // Tech keeps the long dive. The others use a shorter, smoother one, and
     // the zoom, the fade, and the carried thing all start together.
     var smooth = part.id !== 'tech', wait = waits[part.id] || 520;
-    setTimeout(function () {
+    later(function () {
       if (smooth) { wrap.classList.add('smooth'); body.classList.add('sc-smooth'); }
       if (part.id === 'about') body.classList.add('sc-wash');
       if (carries[part.id]) carries[part.id](link, act);
@@ -163,8 +183,19 @@
       wrap.classList.add('diving');
       body.classList.add('sc-diving');
     }, wait);
-    setTimeout(function () { leave(part); }, wait + (smooth ? (flights[part.id] || 740) + 40 : 930));
+    later(function () { leave(part); }, wait + (smooth ? (flights[part.id] || 740) + 40 : 930));
   }
+
+  // A second click anywhere skips the rest: the cover opens at once, and a
+  // flight ends on its page without the arrival fade.
+  document.addEventListener('click', function (e) {
+    if (e.detail > 1 && Date.now() - started < 300) return; // a double click is one wish, not two
+    if (body.classList.contains('sc-going')) { settle(); return; }
+    if (!going) return;
+    e.preventDefault();
+    waiting.forEach(clearTimeout);
+    window.location.href = going.href;
+  }, true);
 
   // One thing from the chart comes along to the next page, and it flies in a
   // straight line to the exact place it has there. To know that place, the
@@ -238,7 +269,10 @@
       var wordWidth = probe.getBoundingClientRect().width; probe.remove();
       var box = { left: to.rect.left + (to.rect.width - wordWidth) / 2, top: to.rect.top, width: wordWidth, height: to.rect.height };
       var k = carry(node, from, box);
-      node.querySelector('.from').style.fontSize = (15 * chartSvg.getBoundingClientRect().width / 1000 / k) + 'px';
+      // Letters in the chart grow and shrink with it, and are larger on a phone.
+      var word = node.querySelector('.from'), drawn = window.getComputedStyle(label), letter = parseFloat(drawn.fontSize);
+      word.style.fontSize = (letter * chartSvg.getBoundingClientRect().width / 1000 / k) + 'px';
+      word.style.letterSpacing = (parseFloat(drawn.letterSpacing) / letter || 0) + 'em';
       hide(label);
     },
     // One line of the notebook becomes the rule under the Journal title.
@@ -299,6 +333,7 @@
   };
   // Coming back with the Back button: put the chart where it was.
   window.addEventListener('pageshow', function () {
+    going = null;
     wrap.classList.remove('diving', 'acting', 'smooth');
     body.classList.remove('sc-diving', 'sc-smooth', 'sc-wash');
     Array.prototype.forEach.call(document.querySelectorAll('.sc .act, .sc-carry, .sc-flash'), function (n) { n.remove(); });
@@ -325,7 +360,7 @@
   }
 
   parts.forEach(function (part, index) {
-    var link = el('a', { class: 'con', href: part.href, 'aria-label': part.title }, layer);
+    var link = el('a', { class: 'con con-' + part.id, href: part.href, 'aria-label': part.title + (part.id === 'tech' ? ', opens bennusystems.com' : '') }, layer);
     var xs = part.stars.map(function (s) { return s[0]; }), ys = part.stars.map(function (s) { return s[1]; });
     el('rect', { class: 'hit', x: Math.min.apply(null, xs) - 34, y: Math.min.apply(null, ys) - 34,
       width: Math.max.apply(null, xs) - Math.min.apply(null, xs) + 68, height: Math.max.apply(null, ys) - Math.min.apply(null, ys) + 68, rx: 10 }, link);

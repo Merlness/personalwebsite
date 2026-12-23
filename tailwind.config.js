@@ -1,5 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  // Hover styles only where there is a real pointer, so a tap does not leave one behind.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./internal/**/*.templ",
     "./internal/**/*.go",

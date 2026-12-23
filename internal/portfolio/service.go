@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -21,6 +22,25 @@ type Category struct {
 	Images     []Image
 	CoverImage Image
 }
+
+var wordStart = regexp.MustCompile(`([a-z])([A-Z0-9])`)
+
+// Title is the name for people: "RoadTrip2020" reads "Road Trip 2020". The
+// address keeps the folder name.
+func (c Category) Title() string {
+	return wordStart.ReplaceAllString(c.Name, "$1 $2")
+}
+
+// coverFocus keeps the subject in view where a cover is cropped wide.
+var coverFocus = map[string]string{
+	"Alaska":       "62% 100%",
+	"People":       "74% 22%",
+	"RoadTrip2020": "50% 14%",
+	"Wildlife":     "42% 62%",
+}
+
+// CoverFocus is the CSS object-position of the cover photo.
+func (c Category) CoverFocus() string { return coverFocus[c.Name] }
 
 type Service interface {
 	GetCategories() ([]Category, error)

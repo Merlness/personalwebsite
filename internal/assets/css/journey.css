@@ -7,12 +7,14 @@ html:has(.jr) { overflow-x: clip; }
 @property --jr-paper { syntax: "<color>"; inherits: true; initial-value: #efe6d6; }
 @property --jr-ink { syntax: "<color>"; inherits: true; initial-value: #1f2a2e; }
 @property --jr-accent { syntax: "<color>"; inherits: true; initial-value: #c4572a; }
+@property --jr-accent-text { syntax: "<color>"; inherits: true; initial-value: #a84a24; }
 
 .jr {
   --p: var(--jr-paper, #efe6d6);
   --k: var(--jr-ink, #1f2a2e);
   --a: var(--jr-accent, #c4572a);
   --a2: var(--jr-accent2, #2f6f73);
+  --at: var(--jr-accent-text, #a84a24); /* the accent as text: dark enough to read */
   --display: "Anton", "Arial Narrow", Impact, sans-serif;
   --mono: "DM Mono", ui-monospace, Menlo, monospace;
   --serif: "Fraunces", Georgia, serif;
@@ -21,13 +23,14 @@ html:has(.jr) { overflow-x: clip; }
   margin: -3rem 0 -3rem calc(50% - 50vw);
   background: var(--p);
   color: var(--k);
-  transition: --jr-paper 1.4s ease, --jr-ink 1.4s ease, --jr-accent 1.4s ease, background-color 0.9s ease, color 0.9s ease;
+  transition: --jr-paper 1.4s ease, --jr-ink 1.4s ease, --jr-accent 1.4s ease, --jr-accent-text 1.4s ease, background-color 0.9s ease, color 0.9s ease;
 }
 
 .jr.jr-night {
   --p: #0b1220;
   --k: #ece6d8;
   --a: #f0b45a;
+  --at: #f0b45a;
 }
 
 .jr > * { position: relative; z-index: 1; }
@@ -103,7 +106,7 @@ html:has(.jr) { overflow-x: clip; }
   font-size: 0.78rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--a);
+  color: var(--at);
   margin: 0;
 }
 
@@ -163,7 +166,7 @@ html:has(.jr) { overflow-x: clip; }
   font-size: 0.75rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--a);
+  color: var(--at);
   margin: 1rem 0 0;
 }
 
@@ -318,7 +321,7 @@ html:has(.jr) { overflow-x: clip; }
   font-size: clamp(4.5rem, 13vw, 11rem);
   line-height: 0.85;
   text-transform: uppercase;
-  color: var(--a);
+  color: var(--at);
   margin: 22vh 0 0;
 }
 

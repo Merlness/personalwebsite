@@ -1,12 +1,16 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"personalwebsite/internal/blog"
 	"personalwebsite/internal/journey"
+	"personalwebsite/internal/pages"
+	"personalwebsite/internal/photo"
 	"personalwebsite/internal/portfolio"
-	"personalwebsite/internal/web/components"
 	"strings"
+
+	"github.com/a-h/templ"
 )
 
 type ServerConfig struct {
@@ -18,110 +22,33 @@ type ServerConfig struct {
 
 func NewServer(blogService blog.Service, portfolioService portfolio.Service, serverConfig ServerConfig) http.Handler {
 	mux := http.NewServeMux()
-	journeyService := journey.NewFilesystemService(serverConfig.JourneysPath, "/assets/portfolio")
+	site := pages.Site{
+		Blog:      blogService,
+		Portfolio: portfolioService,
+		Journeys:  journey.NewFilesystemService(serverConfig.JourneysPath, "/assets/portfolio"),
+		Photos:    photo.NewLibrary(serverConfig.PortfolioAssetsPath, "/assets/portfolio"),
+	}
+
 	mux.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path != "/" {
 			http.NotFound(writer, request)
 			return
 		}
-		components.Home().Render(request.Context(), writer)
+		site.Home().Render(request.Context(), writer)
 	})
-
-	mux.HandleFunc("/about", func(writer http.ResponseWriter, request *http.Request) {
-		components.About().Render(request.Context(), writer)
+	mux.HandleFunc("GET /about", func(writer http.ResponseWriter, request *http.Request) {
+		site.About().Render(request.Context(), writer)
 	})
+	mux.HandleFunc("GET /portfolio", page(func(*http.Request) (templ.Component, error) { return site.PhotographyPage() }))
+	mux.HandleFunc("GET /portfolio/{category}", page(func(r *http.Request) (templ.Component, error) { return site.CollectionPage(r.PathValue("category")) }))
+	mux.HandleFunc("GET /blog", page(func(*http.Request) (templ.Component, error) { return site.JournalPage() }))
+	mux.HandleFunc("GET /blog/{slug}", page(func(r *http.Request) (templ.Component, error) { return site.StoryPage(r.PathValue("slug")) }))
+	mux.HandleFunc("GET /journeys", page(func(*http.Request) (templ.Component, error) { return site.JourneysPage() }))
+	mux.HandleFunc("GET /journeys/{slug}", page(func(r *http.Request) (templ.Component, error) { return site.JourneyPage(r.PathValue("slug")) }))
 
-	mux.HandleFunc("/portfolio", func(writer http.ResponseWriter, request *http.Request) {
-		categories, err := portfolioService.GetCategories()
-		if err != nil {
-			http.Error(writer, "Failed to load portfolio categories", http.StatusInternalServerError)
-			return
-		}
-
-		portfolioCats, adventureCats := portfolio.GroupCategories(categories)
-		photoToBlog := map[string]string{}
-		components.Portfolio(portfolioCats, adventureCats, photoToBlog).Render(request.Context(), writer)
-	})
-
-	mux.HandleFunc("GET /portfolio/{category}", func(writer http.ResponseWriter, request *http.Request) {
-		categoryName := request.PathValue("category")
-		category, err := portfolioService.GetCategory(categoryName)
-		if err != nil {
-			if err == portfolio.ErrCategoryNotFound {
-				http.NotFound(writer, request)
-				return
-			}
-			http.Error(writer, "Failed to load category", http.StatusInternalServerError)
-			return
-		}
-
-		allCategories, err := portfolioService.GetCategories()
-		if err != nil {
-			http.Error(writer, "Failed to load categories", http.StatusInternalServerError)
-			return
-		}
-
-		var photoToBlog map[string]string
-		posts, err := blogService.GetAllPosts()
-		if err == nil {
-			photoToBlog = blog.BuildPhotoToBlogMap(posts)
-		} else {
-			photoToBlog = make(map[string]string)
-		}
-
-		components.PortfolioCategory(category, allCategories, photoToBlog).Render(request.Context(), writer)
-	})
-
-	mux.HandleFunc("GET /blog", func(writer http.ResponseWriter, request *http.Request) {
-		posts, err := blogService.GetAllPosts()
-		if err != nil {
-			http.Error(writer, "Failed to load posts", http.StatusInternalServerError)
-			return
-		}
-		components.BlogList(posts).Render(request.Context(), writer)
-	})
-
-	mux.HandleFunc("GET /blog/{slug}", func(writer http.ResponseWriter, request *http.Request) {
-		slug := request.PathValue("slug")
-		post, err := blogService.GetPost(slug)
-		if err != nil {
-			if err == blog.ErrPostNotFound {
-				http.NotFound(writer, request)
-				return
-			}
-			http.Error(writer, "Failed to load post", http.StatusInternalServerError)
-			return
-		}
-
-		var prevPost, nextPost *blog.Post
-		posts, postsErr := blogService.GetAllPosts()
-		if postsErr == nil {
-			prevPost, nextPost = blog.FindNeighbors(posts, slug)
-		}
-
-		components.BlogPost(post, prevPost, nextPost).Render(request.Context(), writer)
-	})
-
-	mux.HandleFunc("GET /journeys", func(writer http.ResponseWriter, request *http.Request) {
-		journeys, err := journeyService.All()
-		if err != nil {
-			http.Error(writer, "Failed to load journeys", http.StatusInternalServerError)
-			return
-		}
-		components.JourneyList(journeys).Render(request.Context(), writer)
-	})
-
-	mux.HandleFunc("GET /journeys/{slug}", func(writer http.ResponseWriter, request *http.Request) {
-		trip, err := journeyService.Get(request.PathValue("slug"))
-		if err != nil {
-			if err == journey.ErrNotFound {
-				http.NotFound(writer, request)
-				return
-			}
-			http.Error(writer, "Failed to load journey", http.StatusInternalServerError)
-			return
-		}
-		components.JourneyPage(trip).Render(request.Context(), writer)
+	// The export copies static/ to the root of the site. Locally only this file is needed.
+	mux.HandleFunc("GET /favicon.ico", func(writer http.ResponseWriter, request *http.Request) {
+		http.ServeFile(writer, request, "static/favicon.ico")
 	})
 
 	imageHandler := NewImageHandler(serverConfig.PortfolioAssetsPath)
@@ -137,5 +64,35 @@ func NewServer(blogService blog.Service, portfolioService portfolio.Service, ser
 		fileHandler.ServeHTTP(writer, request)
 	}))
 
-	return mux
+	return withoutTrailingSlash(mux)
+}
+
+// page renders a page, or answers 404 when its content does not exist.
+func page(build func(*http.Request) (templ.Component, error)) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		component, err := build(request)
+		switch {
+		case errors.Is(err, portfolio.ErrCategoryNotFound), errors.Is(err, blog.ErrPostNotFound), errors.Is(err, journey.ErrNotFound):
+			http.NotFound(writer, request)
+		case err != nil:
+			http.Error(writer, "Failed to load the page", http.StatusInternalServerError)
+		default:
+			component.Render(request.Context(), writer)
+		}
+	}
+}
+
+// withoutTrailingSlash answers "/blog/" like "/blog". The live site is a set of
+// folders, so its links end in a slash, and the local server must accept them.
+func withoutTrailingSlash(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if p := request.URL.Path; len(p) > 1 && strings.HasSuffix(p, "/") && !strings.HasPrefix(p, "/assets/") {
+			request = request.Clone(request.Context())
+			request.URL.Path = strings.TrimRight(p, "/")
+			if request.URL.Path == "" {
+				request.URL.Path = "/"
+			}
+		}
+		next.ServeHTTP(writer, request)
+	})
 }

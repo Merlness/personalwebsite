@@ -57,6 +57,7 @@ type meta struct {
 	Subtitle string  `yaml:"subtitle"`
 	Summary  string  `yaml:"summary"`
 	Gallery  string  `yaml:"gallery"`
+	Cover    string  `yaml:"cover"`
 	Palette  Palette `yaml:"palette"`
 	Odometer int     `yaml:"odometer_miles"`
 	Stats    []Stat  `yaml:"stats"`
@@ -77,6 +78,7 @@ type StopView struct {
 }
 
 type Photo struct {
+	Path  string // no size and no extension
 	Thumb string
 	Full  string
 }
@@ -88,6 +90,7 @@ type Journey struct {
 	Summary     string
 	Intro       string // HTML from the Markdown body
 	Gallery     string
+	Cover       string // web path of the photo that stands for the trip
 	Palette     Palette
 	Stops       []StopView
 	Start       time.Time
@@ -198,6 +201,10 @@ func (s *filesystemService) parse(path string) (Journey, error) {
 		Map:      WesternUS(),
 	}
 
+	if m.Cover != "" {
+		j.Cover = s.photoURLPrefix + "/" + m.Gallery + "/" + m.Cover + ".jpg"
+	}
+
 	roads, roadCredit := loadRoads(strings.TrimSuffix(path, filepath.Ext(path))+".route.json", len(m.Stops))
 	j.RouteCredit = roadCredit
 	theme := m.Palette
@@ -257,7 +264,7 @@ func (s *filesystemService) parse(path string) (Journey, error) {
 		}
 		for _, photo := range stop.Photos {
 			base := s.photoURLPrefix + "/" + m.Gallery + "/" + photo
-			view.PhotoURLs = append(view.PhotoURLs, Photo{Thumb: base + "_w600.jpg", Full: base + "_w1600.jpg"})
+			view.PhotoURLs = append(view.PhotoURLs, Photo{Path: base, Thumb: base + "_w600.jpg", Full: base + "_w1600.jpg"})
 		}
 		j.Stops = append(j.Stops, view)
 

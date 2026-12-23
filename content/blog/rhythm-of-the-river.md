@@ -2,6 +2,8 @@
 title: "The Rhythm of the River"
 date: "2018-06-23"
 summary: "Learning the relentless cycle of commercial fishing. 17-hour openers, neoprene suits, and the bittersweet beauty of being new at something."
+place: "Bristol Bay, Alaska"
+focus: "24% 50%"
 linked_photos:
   - "/assets/portfolio/Alaska/DSC06091.jpg"
   - "/assets/portfolio/Alaska/DSC06126.jpg"
@@ -11,11 +13,11 @@ linked_photos:
   - "/assets/portfolio/Alaska/DSC06210.jpg"
 ---
 
-![Fishing nets and equipment](/assets/portfolio/Alaska/DSC06091.jpg)
+![People in orange jackets crossing the mudflats on a small open vehicle](/assets/portfolio/Alaska/DSC06091.jpg)
 
 I think I had last written in the calm before the storm. It had been around five days since I began the pre-season, and Jesus Christ these people were strong. It isn't necessarily the most intense workout, but it is constant. Every day you feel the burn and the numbness, and your strength slowly grows.
 
-![Weather on the bay](/assets/portfolio/Alaska/DSC06142.jpg)
+![Sunset over the mudflats, with a skiff resting on the mud](/assets/portfolio/Alaska/DSC06142.jpg)
 
 
 ## The First Days
@@ -31,7 +33,7 @@ That day we just got the nets ready and did some minor things out on the boats. 
 
 Out on the water, I had my full suit on, so I was fairly dry except for my face. I could feel the small rain droplets hit my face and the cool ocean breeze pass through my beard. It felt marvelous. Like I was doing something right, something useful. And I was. I was catching salmon so families could provide dinner.
 
-![Misty morning on the water](/assets/portfolio/Alaska/DSC06201.jpg)
+![A person beside a red cabin in low evening light](/assets/portfolio/Alaska/DSC06201.jpg)
 
 ## Being New
 
@@ -44,7 +46,7 @@ But I wasn't trying to be negative. Being new expands your perception. Learning 
 
 And there is a sense of accomplishment. When I started recognizing patterns and doing things without being reminded, that was a huge step. Plus, it's more enjoyable having muscle memory than having to think through everything.
 
-![The boats](/assets/portfolio/Alaska/DSC06152.jpg)
+![Spruce trees behind wet, pale mudflats](/assets/portfolio/Alaska/DSC06152.jpg)
 
 ## Preparation and The Rules of the River
 
@@ -58,7 +60,7 @@ Just think about what the salmon have to do. They are born in the streams. They 
 
 Our main targets were Sockeye salmon, occasionally King salmon. Kings were rare, much larger, in my opinion less tasty, and priced less per pound. After the salmon release their eggs or sperm and start coming back down the river they start deteriorating. We'd see them floating by and call them "zombie fish."
 
-![Deep water](/assets/portfolio/Alaska/DSC06210.jpg)
+![Four people around a skiff in shallow water at sunset, beside a line of net floats](/assets/portfolio/Alaska/DSC06210.jpg)
 
 ## The Opener
 
@@ -77,7 +79,7 @@ Finally, the time hit. I threw the heavy anchor into the mud. The crew dropped t
 From that point we were locked in. A 17-hour window to fish. Set nets, pick them, pull them through the boat, take them to the tenders. Reset. Set, pull fish, reset. Break for food or coffee, get back out there. Rinse and repeat until Fish and Game closed the window.
 
 
-![Working on the water](/assets/portfolio/Alaska/DSC06126.jpg)
+![The crew around a full table in the cabin](/assets/portfolio/Alaska/DSC06126.jpg)
 
 ## Living by the Tide
 

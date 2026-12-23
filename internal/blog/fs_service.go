@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"personalwebsite/internal/photo"
 	"sort"
 	"strings"
 	"time"
@@ -31,6 +32,10 @@ func parsePost(filePath string) (Post, error) {
 		Date         string   `yaml:"date"`
 		Summary      string   `yaml:"summary"`
 		LinkedPhotos []string `yaml:"linked_photos"`
+		Place        string   `yaml:"place"`
+		Focus        string   `yaml:"focus"`
+
+		Colors photo.Palette `yaml:"colors"`
 	}
 
 	rest, parseErr := frontmatter.Parse(bytes.NewReader(fileContent), &meta)
@@ -58,6 +63,9 @@ func parsePost(filePath string) (Post, error) {
 		Summary:      meta.Summary,
 		Content:      buf.String(),
 		LinkedPhotos: meta.LinkedPhotos,
+		Place:        meta.Place,
+		Focus:        meta.Focus,
+		Colors:       meta.Colors,
 	}, nil
 }
 

@@ -3,6 +3,7 @@ package blog
 import (
 	"errors"
 	"path/filepath"
+	"personalwebsite/internal/photo"
 	"strings"
 	"time"
 )
@@ -16,6 +17,17 @@ type Post struct {
 	Summary      string
 	Content      string // Added content
 	LinkedPhotos []string
+	Place        string        // where the story happened, shown under the title
+	Focus        string        // crop of the lead photo, as CSS object-position
+	Colors       photo.Palette // colors set by hand; empty ones come from the photo
+}
+
+// Lead is the photo a story opens on: the first linked photo.
+func (post Post) Lead() string {
+	if len(post.LinkedPhotos) == 0 {
+		return ""
+	}
+	return post.LinkedPhotos[0]
 }
 
 type Service interface {

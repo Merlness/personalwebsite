@@ -29,7 +29,8 @@
       scene: el.dataset.scene || '',
       paper: el.dataset.paper || '',
       ink: el.dataset.ink || '',
-      accent: el.dataset.accent || ''
+      accent: el.dataset.accent || '',
+      'accent-text': el.dataset.accentText || ''
     };
   });
 
@@ -95,10 +96,11 @@
   var home = {
     paper: root.style.getPropertyValue('--jr-paper'),
     ink: root.style.getPropertyValue('--jr-ink'),
-    accent: root.style.getPropertyValue('--jr-accent')
+    accent: root.style.getPropertyValue('--jr-accent'),
+    'accent-text': root.style.getPropertyValue('--jr-accent-text')
   };
   function paint(theme) {
-    ['paper', 'ink', 'accent'].forEach(function (name) {
+    ['paper', 'ink', 'accent', 'accent-text'].forEach(function (name) {
       root.style.setProperty('--jr-' + name, theme[name] || home[name]);
     });
   }

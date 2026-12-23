@@ -1,0 +1,84 @@
+package components
+
+import "personalwebsite/internal/photo"
+import "fmt"
+
+// opening is the full-width photo a story or a collection starts with.
+templ opening(p photo.Photo, title, meta string) {
+	<div class={ "opening", templ.KV("opening-long", len(title) > 32) }>
+		<div class="opening-photo" data-opening style={ photoStyle(p) }>
+			<img
+				src={ p.Large() }
+				srcset={ p.SrcSet() }
+				sizes="(max-width: 700px) 150vw, 100vw"
+				alt={ p.Alt }
+				style={ "object-position:" + p.Position() }
+				fetchpriority="high"
+			/>
+		</div>
+		<div class="opening-text">
+			<h1>{ title }</h1>
+			<p class="opening-meta">{ meta }</p>
+		</div>
+	</div>
+}
+
+// cardPhoto is a photo on a list. It leads to the page at url, and it is the
+// photo that travels there. The title beside it is the link for keyboards and
+// screen readers, so this one stays out of their way.
+templ cardPhoto(p photo.Photo, url string) {
+	<a href={ templ.SafeURL(url) } class="card-photo" tabindex="-1" aria-hidden="true">
+		<span class="card-frame" data-to={ url } style={ photoStyle(p) }>
+			<img src={ p.Small() } srcset={ p.SrcSet() } sizes="(max-width: 700px) 45vw, 600px" alt="" style={ "object-position:" + p.Position() } loading="lazy"/>
+		</span>
+	</a>
+}
+
+templ collectionCard(c Collection, heading string) {
+	<article class="card">
+		if c.Cover.Exists() {
+			@cardPhoto(c.Cover, c.URL())
+		}
+		if heading == "h3" {
+			<h3><a href={ templ.SafeURL(c.URL()) }>{ c.Title() }</a></h3>
+		} else {
+			<h2><a href={ templ.SafeURL(c.URL()) }>{ c.Title() }</a></h2>
+		}
+		<p>{ c.count() }</p>
+	</article>
+}
+
+templ titleBlock(title, intro string) {
+	<div class="text-center space-y-4">
+		<h1 class="text-4xl font-serif" style="color: var(--color-text-primary);">{ title }</h1>
+		<div class="h-1 w-24 mx-auto" style="background-color: var(--color-border);"></div>
+		<p class="max-w-2xl mx-auto" style="color: var(--color-text-secondary);">{ intro }</p>
+	</div>
+}
+
+templ shot(s Shot, i int, total int, collection string) {
+	<a
+		class="shot"
+		href={ templ.SafeURL(s.Large()) }
+		data-caption={ s.Caption }
+		data-story={ s.StoryURL }
+		style={ fmt.Sprintf("--r:%.3f", s.Ratio()) }
+	>
+		<img
+			src={ s.Small() }
+			alt={ shotAlt(s, i, total, collection) }
+			if s.W > 0 {
+				width={ size(s.W) }
+				height={ size(s.H) }
+			}
+			loading="lazy"
+		/>
+	</a>
+}
+
+func shotAlt(s Shot, i, total int, collection string) string {
+	if s.Caption != "" {
+		return s.Caption
+	}
+	return fmt.Sprintf("%s, photo %d of %d", collection, i+1, total)
+}

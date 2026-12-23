@@ -3,6 +3,7 @@ title: "Road Trip 2020"
 subtitle: "Six weeks, one car, and a loop around the American West."
 summary: "Arizona to the Dakotas, across to the Pacific, and down the coast. The summer I took up photography so I could hold on to it."
 gallery: "RoadTrip2020"
+cover: "DSC00306"
 odometer_miles: 9000
 stats:
   - label: "National parks"

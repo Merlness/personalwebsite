@@ -2,13 +2,18 @@ package components
 
 import (
 	"fmt"
-	"time"
+	"path"
+	"strings"
 	"personalwebsite/internal/journey"
+	"personalwebsite/internal/photo"
 )
 
 func journeyVars(p journey.Palette) string {
-	return fmt.Sprintf("--jr-paper:%s;--jr-ink:%s;--jr-accent:%s;--jr-accent2:%s;", p.Paper, p.Ink, p.Accent, p.Accent2)
+	return fmt.Sprintf("--jr-paper:%s;--jr-ink:%s;--jr-accent:%s;--jr-accent2:%s;--jr-accent-text:%s;", p.Paper, p.Ink, p.Accent, p.Accent2, accentText(p))
 }
+
+// accentText is the accent of a stop, dark enough to read as text on its paper.
+func accentText(p journey.Palette) string { return photo.Readable(p.Accent, p.Paper, 4.5) }
 
 func milesLabel(j journey.Journey) string {
 	if j.Measured {
@@ -32,31 +37,40 @@ func commas(n int) string {
 	return s[:len(s)-3] + "," + s[len(s)-3:]
 }
 
-templ JourneyList(journeys []journey.Journey) {
-	@Layout("Journeys | Merl Martin") {
-		<div class="space-y-12 px-4 md:px-0">
-			<div class="text-center space-y-4">
-				<h1 class="text-4xl font-serif" style="color: var(--color-text-primary);">Journeys</h1>
-				<div class="h-1 w-24 mx-auto" style="background-color: var(--color-border);"></div>
-				<p class="max-w-2xl mx-auto" style="color: var(--color-text-secondary);">
-					Trips you can follow on a map, stop by stop.
-				</p>
-			</div>
-			<div class="max-w-3xl mx-auto space-y-12">
-				if len(journeys) == 0 {
+func large(webPath string) string {
+	if webPath == "" {
+		return ""
+	}
+	return photo.Photo{Path: strings.TrimSuffix(webPath, path.Ext(webPath)), Ext: path.Ext(webPath)}.Large()
+}
+
+templ JourneyList(trips []Trip) {
+	@Layout(Page{Title: "Journeys | Merl Martin", Description: "Trips you can follow on a map, stop by stop.", Path: "/journeys/"}) {
+		<div class="space-y-12">
+			@titleBlock("Journeys", "Trips you can follow on a map, stop by stop.")
+			<div class="trips">
+				if len(trips) == 0 {
 					<p class="text-center" style="color: var(--color-text-secondary);">No journeys yet.</p>
 				}
-				for _, j := range journeys {
-					<article class="border-b pb-8 last:border-0" style="border-color: var(--color-border);">
-						<div class="space-y-3">
-							<div class="text-xs font-mono uppercase tracking-widest" style="color: var(--color-text-secondary);">
-								{ j.DateRange() } · { fmt.Sprintf("%d stops", len(j.Stops)) } · { milesPhrase(j) }
-							</div>
-							<h2 class="text-2xl font-serif hover:opacity-70 transition-opacity" style="color: var(--color-text-primary);">
-								<a href={ templ.SafeURL("/journeys/" + j.Slug) }>{ j.Title }</a>
-							</h2>
-							<p style="color: var(--color-text-secondary);">{ j.Summary }</p>
+				for _, t := range trips {
+					<article class="trip">
+						<div class="trip-pictures">
+							if t.CoverPhoto.Exists() {
+								@cardPhoto(t.CoverPhoto, "/journeys/"+t.Slug+"/")
+							}
+							<svg class="trip-map" viewBox={ t.Map.ViewBox() } role="img" aria-label={ "The route of " + t.Title }>
+								for _, b := range t.Map.Borders {
+									<path class="trip-border" d={ b }></path>
+								}
+								for _, o := range t.Map.Outline {
+									<path class="trip-coast" d={ o }></path>
+								}
+								<path class="trip-route" pathLength="1" d={ t.RoutePath }></path>
+							</svg>
 						</div>
+						<h2><a href={ templ.SafeURL("/journeys/" + t.Slug + "/") }>{ t.Title }</a></h2>
+						<p class="entry-meta">{ t.DateRange() } · { fmt.Sprintf("%d stops", len(t.Stops)) } · { milesPhrase(t.Journey) }</p>
+						<p>{ t.Summary }</p>
 					</article>
 				}
 			</div>
@@ -65,9 +79,9 @@ templ JourneyList(journeys []journey.Journey) {
 }
 
 templ JourneyPage(j journey.Journey) {
-	@Layout(j.Title + " | Merl Martin") {
+	@Layout(Page{Title: j.Title + " | Merl Martin", Description: j.Summary, Path: "/journeys/" + j.Slug + "/", Image: large(j.Cover)}) {
 		<link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&display=swap" rel="stylesheet"/>
-		<link href={ fmt.Sprintf("/assets/css/journey.css?v=%d", time.Now().Unix()) } rel="stylesheet"/>
+		<link href={ "/assets/css/journey.css?v=" + assetVersion } rel="stylesheet"/>
 		<div class="jr" style={ journeyVars(j.Palette) } data-route-len={ fmt.Sprintf("%.1f", j.RouteLen) }>
 			<div class="jr-sky" aria-hidden="true">
 				<div class="jr-comet"></div>
@@ -161,6 +175,7 @@ templ JourneyPage(j journey.Journey) {
 							data-paper={ s.Theme.Paper }
 							data-ink={ s.Theme.Ink }
 							data-accent={ s.Theme.Accent }
+							data-accent-text={ accentText(s.Theme) }
 						>
 							<p class="jr-eyebrow">{ s.DateLabel } · Day { fmt.Sprintf("%d", s.Day) }</p>
 							<h3 class="jr-name">{ s.Name }</h3>
@@ -170,7 +185,7 @@ templ JourneyPage(j journey.Journey) {
 								<div class={ "jr-photos", templ.KV("jr-photos-2", len(s.PhotoURLs) > 1) }>
 									for _, p := range s.PhotoURLs {
 										<a class="jr-photo" href={ templ.SafeURL(p.Full) } target="_blank" rel="noopener">
-											<img src={ p.Full } alt={ s.Name + ", " + s.Region } loading="lazy"/>
+											<img src={ p.Full } srcset={ p.Thumb + " 600w, " + p.Full + " 1600w" } sizes="(max-width: 860px) 45vw, 1000px" alt={ s.Name + ", " + s.Region } loading="lazy"/>
 										</a>
 									}
 								</div>
@@ -181,12 +196,12 @@ templ JourneyPage(j journey.Journey) {
 						<h2 class="jr-chapter">Back</h2>
 						<p class="jr-note">{ fmt.Sprintf("%d days, %d stops, %d states, and %s.", j.Days, len(j.Stops), j.States, milesPhrase(j)) }</p>
 						if j.Gallery != "" {
-							<a class="jr-btn" href={ templ.SafeURL("/portfolio/" + j.Gallery) }>See every photo from the trip</a>
+							<a class="jr-btn" href={ templ.SafeURL("/portfolio/" + j.Gallery + "/") }>See the photos from the trip</a>
 						}
 					</section>
 				</div>
 			</div>
 		</div>
-		<script defer src={ fmt.Sprintf("/assets/js/journey.js?v=%d", time.Now().Unix()) }></script>
+		<script defer src={ "/assets/js/journey.js?v=" + assetVersion }></script>
 	}
 }

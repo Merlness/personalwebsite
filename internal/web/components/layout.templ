@@ -1,52 +1,121 @@
 package components
 
-import "fmt"
-import "time"
-
-templ Layout(title string) {
+templ Layout(p Page) {
 	<!DOCTYPE html>
-	<html lang="en" class="h-full">
+	<html
+		lang="en"
+		class={ "h-full", templ.KV("has-opening", p.Opening), templ.KV("tinted", !p.Colors.IsZero()) }
+		if !p.Colors.IsZero() {
+			style={ p.Colors.CSS() }
+		}
+	>
 		<head>
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<title>{ title }</title>
+			<title>{ p.Title }</title>
+			<meta name="description" content={ p.Description }/>
+			<link rel="canonical" href={ p.canonical() }/>
+			<meta property="og:type" content="website"/>
+			<meta property="og:site_name" content="Merl Martin"/>
+			<meta property="og:title" content={ p.Title }/>
+			<meta property="og:description" content={ p.Description }/>
+			<meta property="og:url" content={ p.canonical() }/>
+			<meta property="og:image" content={ p.share() }/>
+			<meta name="twitter:card" content="summary_large_image"/>
+			<link rel="icon" href="/assets/icon.svg" type="image/svg+xml"/>
+			<link rel="icon" href="/favicon.ico" sizes="32x32"/>
 			<link rel="preconnect" href="https://fonts.googleapis.com"/>
 			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-			<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,400&display=swap" rel="stylesheet"/>
-			<link href={ fmt.Sprintf("/assets/css/output.css?v=%d", time.Now().Unix()) } rel="stylesheet"/>
-			<script>try { var a = sessionStorage.getItem("arrive"); if (a) { sessionStorage.removeItem("arrive"); document.documentElement.setAttribute("data-arrive", a); } } catch (e) {}</script>
-			<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-			<script type="module" src="/assets/js/pretext-init.js"></script>
-			<script defer src="/assets/js/pretext-blog.js"></script>
-			<script defer src="/assets/js/pretext-shrinkwrap.js"></script>
-			<script defer src="/assets/js/pretext-hover.js"></script>
-			<script defer src="/assets/js/site.js"></script>
+			<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,400&display=swap" rel="stylesheet"/>
+			<link href={ "/assets/css/output.css?v=" + assetVersion } rel="stylesheet"/>
+			<script>(function (c) { c.add("js"); if (self !== top) c.add("ahead"); })(document.documentElement.classList); try { var a = sessionStorage.getItem("arrive"); if (a) { sessionStorage.removeItem("arrive"); document.documentElement.setAttribute("data-arrive", a); } } catch (e) {}</script>
+			if !p.Home {
+				// The star chart has its own way to leave, so only the other pages
+				// carry a photo from one to the next (see travelScript).
+				<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+				<link rel="expect" href="#page-end" blocking="render"/>
+				@travelScript()
+			}
+			<script defer src={ "/assets/js/site.js?v=" + assetVersion } onerror="document.documentElement.classList.add('no-draw')"></script>
 		</head>
 		<body class="h-full flex flex-col transition-colors duration-300">
 			<header class="p-6">
-				<nav class="container mx-auto flex justify-between items-center flex-wrap gap-4 md:gap-0">
-					<div class="text-2xl font-serif tracking-wider" style="color: var(--color-text-primary);">
-						<a href="/#cover" id="brand" class="hover:opacity-70 transition-opacity">MERL MARTIN</a>
+				<nav class="site-nav container mx-auto flex justify-between items-center flex-wrap gap-x-4 md:gap-0" aria-label="Main">
+					<div class="site-name">
+						<a href="/" class="site-mark" aria-label="Star chart">
+							<svg viewBox="0 0 26 26" fill="none" stroke="#f4b223" stroke-width="1.4" aria-hidden="true"><circle cx="13" cy="13" r="11.5"></circle><path d="M6.5 15l5-6 3.5 5 4.5-6"></path><g fill="#f3e9d2" stroke="none"><circle cx="6.5" cy="15" r="1.8"></circle><circle cx="11.5" cy="9" r="1.8"></circle><circle cx="15" cy="14" r="1.8"></circle><circle cx="19.5" cy="8" r="1.8"></circle></g></svg>
+						</a>
+						<a href="/#cover" id="brand">MERL MARTIN</a>
 					</div>
-					<div class="space-x-4 md:space-x-8 text-xs md:text-sm uppercase tracking-widest flex items-center flex-wrap gap-y-2" style="color: var(--color-text-secondary);">
-						<a href="/" class="hover:opacity-70 transition-opacity">Home</a>
-						<a href="/about" class="hover:opacity-70 transition-opacity">About</a>
-						<a href="/portfolio" class="hover:opacity-70 transition-opacity">Portfolio</a>
-						<a href="/blog" class="hover:opacity-70 transition-opacity">Blog</a>
-						<a href="/journeys" class="hover:opacity-70 transition-opacity">Journeys</a>
+					<div class="site-links">
+						<a href="/portfolio/">Photography</a>
+						<a href="/journeys/">Journeys</a>
+						<a href="/blog/">Journal</a>
+						<a href="https://bennusystems.com" title="Opens bennusystems.com">Tech<span aria-hidden="true">↗</span><span class="sr-only">, opens bennusystems.com</span></a>
+						<a href="/about/">About</a>
 					</div>
 				</nav>
 			</header>
-
-			<main class="flex-grow container mx-auto px-6 py-12">
-				
-
+			<main class={ "flex-grow", templ.KV("container mx-auto px-6 py-12", !p.Opening) }>
 				{ children... }
 			</main>
-
 			<footer class="py-8 text-center text-xs tracking-widest uppercase" style="color: var(--color-text-secondary);">
 				&copy; 2026 Merl Martin. All rights reserved.
 			</footer>
+			<div id="page-end"></div>
 		</body>
 	</html>
+}
+
+templ travelScript() {
+	<script>
+		// The photo you select travels to the next page. On the page you leave,
+		// the photo that leads to the next page gets a name. On the page you
+		// reach, its opening gets the same name, and the browser moves one into
+		// the other. Back does the same the other way. A browser that does not
+		// know this feature opens the page as before.
+		(function () {
+			if (!("onpagereveal" in window) || !window.navigation) return;
+			var named = null;
+			function path(url) { return new URL(url, location.href).pathname.replace(/\/*$/, "/"); }
+			function seen(el) {
+				if (!el) return null;
+				var r = el.getBoundingClientRect();
+				return r.width && r.bottom > 0 && r.top < innerHeight ? el : null;
+			}
+			function card(to) {
+				return Array.prototype.filter.call(document.querySelectorAll("[data-to]"), function (el) {
+					return el.dataset.to === to && seen(el);
+				})[0];
+			}
+			function opening() { return seen(document.querySelector("[data-opening]")); }
+			function name(el) {
+				if (named) named.style.viewTransitionName = "";
+				named = el || null;
+				if (named) named.style.viewTransitionName = "photo";
+			}
+			// A transition that is dropped, for example on the way to the star
+			// chart, is not an error.
+			function quiet(t) {
+				["ready", "updateCallbackDone", "finished"].forEach(function (k) { if (t[k]) t[k].catch(function () {}); });
+			}
+			addEventListener("pageswap", function (e) {
+				if (e.viewTransition) quiet(e.viewTransition);
+				if (!e.viewTransition || !e.activation || !e.activation.entry) return;
+				var to = path(e.activation.entry.url);
+				name(e.activation.navigationType === "traverse" ? opening() || card(to) : card(to) || opening());
+			});
+			addEventListener("pagereveal", function (e) {
+				if (!e.viewTransition) return;
+				quiet(e.viewTransition);
+				document.documentElement.classList.add("travelled");
+				var a = navigation.activation;
+				if (!a || !a.from || !a.from.url) return;
+				var from = path(a.from.url);
+				name(a.navigationType === "traverse" ? card(from) || opening() : opening() || card(from));
+				e.viewTransition.finished.then(function () { name(null); }, function () { name(null); });
+			});
+			addEventListener("pageshow", function (e) { if (e.persisted && !e.viewTransition) setTimeout(function () { name(null); }, 1000); });
+		})();
+	</script>
 }

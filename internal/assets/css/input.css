@@ -2,25 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-.pretext-line {
-  transition: color 120ms ease;
-  cursor: text;
-}
-
-[data-pretext-hover] h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  margin-top: 2.5rem;
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-heading);
-}
-
-.pretext-line:hover {
-  color: var(--color-hover-accent) !important;
-}
+/* site.js moves the sunset with the scroll. Only the body needs the number,
+   so it does not reach every element of the page. */
+@property --dusk { syntax: "<number>"; inherits: false; initial-value: 0; }
 
 @layer base {
   :root {
@@ -115,7 +99,7 @@ main { animation: arrive 0.7s ease both; }
 @media (prefers-reduced-motion: reduce) { main { animation: none; } }
 
 /* Links in text warm up from marigold to pink. */
-main a:hover { color: #f4b223; }
+@media (hover: hover) { main a:hover { color: var(--color-accent); } }
 ::selection { background: #e8467c; color: #04060e; }
 
 /* Arrival from the star chart (the script in the page head sets data-arrive).
@@ -139,3 +123,191 @@ html[data-arrive] main { animation: none; }
 html[data-arrive="journeys"] main h1,
 html[data-arrive="journal"] main .h-1.w-24 { position: relative; z-index: 95; }
 @media (prefers-reduced-motion: reduce) { html[data-arrive] body::after { display: none; } }
+
+/* ---------- header ---------- */
+.site-nav { min-height: 3rem; }
+.site-name { display: flex; align-items: center; gap: 0.75rem; color: var(--color-text-primary); font-size: 1.5rem; letter-spacing: 0.05em; }
+.site-mark { display: block; width: 26px; }
+.site-mark svg { display: block; width: 26px; height: 26px; }
+.site-name a { padding: 0.6rem 0; }
+.site-links { display: flex; flex-wrap: wrap; column-gap: 2rem; color: var(--color-text-secondary); font-size: 0.875rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.site-links a { padding: 0.8rem 0; }
+.site-links a span[aria-hidden] { margin-left: 0.25em; opacity: 0.7; }
+.site-nav a { transition: opacity 0.15s ease; }
+@media (hover: hover) { .site-nav a:hover { opacity: 0.7; } }
+@media (max-width: 767px) {
+  .site-links { column-gap: clamp(0.5rem, 3vw, 0.9rem); font-size: 0.75rem; letter-spacing: 0; }
+  body > header.p-6 { padding: 0.9rem 1.5rem; }
+  .has-opening .opening { --head: 8rem; --menu-end: 7rem; }
+  .has-opening .opening-long { --cut: 8rem; }
+}
+@media (max-width: 359px) {
+  .site-links { column-gap: 0.3rem; }
+  body > header.p-6 { padding-inline: 1rem; }
+}
+/* The page starts at the same left edge as the header. */
+main.container:not(:has(.jr)) { width: calc(100% - 3rem); padding-inline: 0; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--color-pink-hot); outline-offset: 4px; }
+
+/* ---------- a page that opens on a photo ---------- */
+/* The page takes its colors from the photo (see internal/photo). */
+.tinted body { background-color: var(--color-bg-primary); background-image: none; }
+.tinted footer { background-color: transparent; }
+.has-opening body > header { position: relative; z-index: 20; background-color: transparent; }
+.has-opening body > header nav { background-color: transparent; border-bottom-color: transparent; }
+.has-opening .site-links { color: var(--color-text-primary); }
+
+/* The photo starts at the top of the page, behind the header. The title stands
+   in the normal flow at its foot, so larger text pushes the page down and never
+   runs into the menu. --head is the height of the header, --menu-end the end of
+   its text, --cut the part of a long title that stands below the photo. */
+.opening { --tall: clamp(26rem, 74svh, 44rem); --head: 6.25rem; --menu-end: 4.6rem; --cut: 0rem; display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(var(--tall) - var(--head)); padding-top: 2rem; }
+.opening-photo, .card-frame { display: block; overflow: hidden; background-size: cover; }
+.opening-photo { position: absolute; inset: 0 0 auto; height: calc(var(--tall) - var(--cut)); }
+.opening-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Dark at the top for the menu, dark at the foot for the title, clear between. */
+.opening-photo::after {
+  content: ""; position: absolute; inset: 0;
+  /* The menu band is dark enough for 4.5:1 even on a white sky. */
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--color-bg-primary) 72%, transparent) 0,
+      color-mix(in srgb, var(--color-bg-primary) 64%, transparent) var(--menu-end),
+      color-mix(in srgb, var(--color-bg-primary) 50%, transparent) calc(var(--menu-end) + 1.2rem),
+      color-mix(in srgb, var(--color-bg-primary) 24%, transparent) calc(var(--menu-end) + 3.4rem),
+      color-mix(in srgb, var(--color-bg-primary) 7%, transparent) calc(var(--menu-end) + 6rem),
+      transparent calc(var(--menu-end) + 8.5rem)),
+    linear-gradient(180deg,
+      transparent 42%,
+      color-mix(in srgb, var(--color-bg-primary) 74%, transparent) 78%,
+      var(--color-bg-primary) 100%);
+}
+.opening-text { position: relative; width: 100%; max-width: 51.25rem; margin: 0 auto; padding: 0 1.5rem 2.1rem; }
+.opening h1 { margin: 0; font-weight: 300; font-size: clamp(2.6rem, 6.4vw, 5rem); line-height: 1.02; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: break-word; }
+/* A long title stands mostly below the photo, so it does not cover what the photo shows. */
+.opening-long { --cut: 5.5rem; }
+.opening-long h1 { font-size: clamp(2.3rem, 5vw, 3.9rem); line-height: 1.06; }
+.opening-meta { margin: 1rem 0 0; color: var(--color-text-primary); font-family: "DM Mono", ui-monospace, Menlo, monospace; font-size: 0.875rem; letter-spacing: 0.04em; }
+
+/* On the smallest phones every title stands below the photo. */
+@media (max-width: 359px) {
+  .has-opening .opening { --tall: 30rem; --cut: 7rem; }
+  .opening h1 { font-size: 2.1rem; }
+  .has-opening .opening-long { --cut: 10.5rem; }
+}
+
+/* ---------- a story ---------- */
+.story { max-width: 51.25rem; margin: 0 auto; padding: 1.5rem 1.5rem 0; color: var(--color-text-secondary); font-size: 1.2rem; line-height: 1.75; overflow-wrap: break-word; }
+.story > * { margin: 0 0 1.4rem; }
+.story > p, .story > ul, .story > ol, .story > blockquote { max-width: 62ch; }
+.story h2 { margin: 2.6rem 0 0.8rem; font-size: 1.9rem; font-weight: 400; line-height: 1.2; text-wrap: balance; }
+.story h3 { margin: 2rem 0 0.6rem; font-size: 1.4rem; font-weight: 400; }
+.story em { font-style: italic; }
+.story a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+.story ul, .story ol { padding-left: 1.4em; list-style: revert; }
+.story blockquote { padding-left: 1.4rem; font-style: italic; }
+.story hr { width: 6rem; border: 0; border-top: 1px solid var(--color-border); }
+.story figure { margin: 2.2rem 0; }
+.story figure img { display: block; width: 100%; height: auto; }
+.story figure.tall { max-width: 27rem; }
+.story-end { display: flex; flex-wrap: wrap; gap: 0.9rem; max-width: 51.25rem; margin: 2.5rem auto 0; padding: 0 1.5rem; }
+.button-line { display: inline-block; padding: 0.7rem 1.4rem; border: 1px solid var(--color-border); color: var(--color-text-primary); transition: border-color 0.15s ease, transform 0.12s ease-out; }
+.button-line:active { transform: scale(0.98); }
+@media (hover: hover) { .button-line:hover { border-color: var(--color-accent); } }
+.onward { max-width: 51.25rem; margin: 4.5rem auto 3.5rem; padding: 0 1.5rem; background: none; border: 0; }
+.onward p { margin: 1.1rem 0 0; color: var(--color-text-secondary); }
+.onward h2 { margin: 0.2rem 0 0; font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 400; line-height: 1.15; text-wrap: balance; }
+.onward .card-frame { aspect-ratio: 16 / 9; }
+
+/* ---------- photos that lead to a page ---------- */
+.card-photo { display: block; }
+.card-frame { aspect-ratio: 3 / 2; }
+.card-frame img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.card-photo:active .card-frame { filter: brightness(0.92); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card-photo:hover img, .card:hover .card-frame img { transform: scale(1.025); }
+}
+/* The hidden copies that the star chart measures do not load any photo. */
+.ahead .card-frame { background-image: none !important; }
+.ahead .card-frame img { display: none; }
+
+.entries { max-width: 68rem; margin: 0 auto; }
+.entry { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 6fr); gap: 2.75rem; align-items: center; padding: 2.75rem 0; border-bottom: 1px solid var(--color-border); }
+.entry:first-child { padding-top: 0; }
+.entry:last-child { border-bottom: 0; }
+.entry-plain { grid-template-columns: minmax(0, 42rem); justify-content: center; }
+.entry h2, .trip h2 { font-size: clamp(1.6rem, 2.4vw, 2rem); font-weight: 400; line-height: 1.2; text-wrap: balance; }
+.entry p, .trip p { max-width: 62ch; color: var(--color-text-secondary); line-height: 1.6; }
+.entry .entry-meta, .trip .entry-meta { max-width: none; margin: 0.6rem 0 0.9rem; font-family: "DM Mono", ui-monospace, Menlo, monospace; font-size: 0.8rem; letter-spacing: 0.04em; }
+@media (max-width: 767px) {
+  .entry { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; padding: 2.2rem 0; }
+}
+
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem 2rem; }
+.cards-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.4rem 1.5rem; }
+.card h2, .card h3 { margin: 0.9rem 0 0; font-size: 1.5rem; font-weight: 400; line-height: 1.2; }
+.cards-3 .card h3 { font-size: 1.25rem; }
+.card p { margin: 0.2rem 0 0; color: var(--color-text-secondary); font-size: 0.95rem; }
+@media (max-width: 767px) {
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 2.2rem; }
+  .cards-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 1rem; }
+}
+
+/* ---------- journeys list: the photo, and the route drawn once ---------- */
+.trips { max-width: 68rem; margin: 0 auto; }
+.trip-pictures { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 2rem; align-items: center; margin-bottom: 1.6rem; }
+.trip-map { width: 100%; max-height: 27rem; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.trip-border { stroke: var(--color-border); stroke-width: 1.5; }
+.trip-coast { stroke: #4a5180; stroke-width: 2.5; }
+.trip-route { stroke: var(--color-marigold); stroke-width: 6; }
+@media (max-width: 767px) {
+  .trip-pictures { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+  .trip-map { max-height: 17rem; }
+}
+/* Hidden only when the script that draws it is there. */
+@media (prefers-reduced-motion: no-preference) {
+  .js:not(.no-draw) .trip-route { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .js:not(.no-draw) .trip-map.drawn .trip-route { stroke-dashoffset: 0; transition: stroke-dashoffset 0.9s cubic-bezier(0.45, 0, 0.3, 1) 0.15s; }
+}
+
+/* ---------- a collection ---------- */
+.gallery-page { max-width: 90rem; margin: 0 auto; padding: 1.5rem; }
+/* Rows fill the width and no photo is cropped: each one takes room in
+   proportion to its shape (--r is width over height). */
+.gallery { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.gallery::after { content: ""; flex: 1000 1 0; }
+.shot { display: block; flex: calc(var(--r) * 100) 1 calc(var(--r) * 17rem); aspect-ratio: var(--r); overflow: hidden; background: var(--color-border); }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.2s ease; }
+.shot:active img { opacity: 0.85; }
+@media (hover: hover) { .shot:hover img { opacity: 0.88; } }
+@media (max-width: 767px) { .shot { flex-basis: calc(var(--r) * 11rem); } }
+.gallery-more { margin: 5rem auto 2rem; max-width: 75rem; }
+.gallery-more > h2 { margin-bottom: 2rem; font-size: 1.7rem; font-weight: 400; text-align: center; }
+.gallery-more > p { margin-top: 3rem; }
+
+.viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; background: #020308; color: #f3e9d2; overflow: hidden; }
+.viewer:focus { outline: none; }
+.viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.viewer > img { width: 100%; height: 100%; min-height: 0; padding: 1rem; object-fit: contain; }
+.viewer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 1.5rem; min-height: 3.5rem; padding: 0 1rem 0.8rem; text-align: center; }
+.viewer-bar a { padding: 0.6rem 1.1rem; border: 1px solid rgba(243, 233, 210, 0.5); }
+.viewer-bar a[hidden] { display: none; }
+.viewer button { position: absolute; display: grid; place-items: center; width: 3rem; height: 3rem; border: 0; border-radius: 50%; background: rgba(2, 3, 8, 0.6); color: inherit; cursor: pointer; }
+.viewer button:active { transform: scale(0.94); }
+.viewer button svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.viewer-close { top: 1rem; right: 1rem; }
+.viewer-prev { left: 0.8rem; top: calc(50% - 3rem); }
+.viewer-next { right: 0.8rem; top: calc(50% - 3rem); }
+html:has(.viewer[open]) { overflow: hidden; }
+@media (min-width: 768px) { .viewer > img { padding: 2rem 6rem; } }
+
+/* ---------- the photo travels to the next page (see travelScript) ---------- */
+html.travelled main { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  body > header { view-transition-name: site-header; }
+  .opening-text { view-transition-name: opening-text; }
+}
+::view-transition-group(photo) { overflow: clip; animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.3, 0.7, 0.1, 1); }
+::view-transition-old(photo), ::view-transition-new(photo) { width: 100%; height: 100%; object-fit: cover; animation-duration: 0.3s; }
+::view-transition-new(opening-text) { animation-duration: 0.35s; animation-delay: 0.15s; }
+::view-transition-old(opening-text) { animation-duration: 0.12s; }

@@ -67,7 +67,7 @@ func About() templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = Layout("About Me | Merl Martin").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = Layout(Page{Title: "About Me | Merl Martin", Description: "Photographer, engineer, former physics teacher.", Path: "/about/"}).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

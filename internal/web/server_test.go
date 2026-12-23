@@ -53,8 +53,8 @@ func TestServer(t *testing.T) {
 		t.Errorf("expected status OK; got %v", recorder.Code)
 	}
 
-	if !strings.Contains(recorder.Body.String(), "<title>Personal Website</title>") {
-		t.Errorf("expected title 'Personal Website'; got body: %s", recorder.Body.String())
+	if !strings.Contains(recorder.Body.String(), "<title>Merl Martin</title>") {
+		t.Errorf("expected title 'Merl Martin'; got body: %s", recorder.Body.String())
 	}
 }
 
@@ -239,8 +239,8 @@ func TestPortfolio_LinkedStory(t *testing.T) {
 	}
 
 	body := recorder.Body.String()
-	if !strings.Contains(body, `"/assets/portfolio/TestCat/p1":"photo-post"`) {
-		t.Errorf("expected body to contain photo mapping; got body: %s", body)
+	if !strings.Contains(body, `data-story="/blog/photo-post/"`) {
+		t.Errorf("expected the photo to lead to its story; got body: %s", body)
 	}
 }
 
