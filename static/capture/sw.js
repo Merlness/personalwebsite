@@ -1,4 +1,4 @@
-const CACHE = "capture-v25";
+const CACHE = "capture-v40";
 const SHELL = [
   "./",
   "index.html",
@@ -19,6 +19,11 @@ const SHELL = [
   "js/drafts.js",
   "js/now.js",
   "js/note-queue.js",
+  "js/pipe-line.js",
+  "js/days.js",
+  "js/food.js",
+  "js/buy-list.js",
+  "js/food-tab.js",
 ];
 
 self.addEventListener("install", (e) => {

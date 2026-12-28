@@ -18,6 +18,7 @@ import { parseThreads, reachList } from "./threads.js";
 import { parseDrafts } from "./drafts.js";
 import { ladder, afterLine, taskTitle } from "./now.js";
 import { createNoteQueue } from "./note-queue.js";
+import { createFoodTab } from "./food-tab.js";
 
 // The server pins the repo too (captureapi/proxy.go). Nothing here is a
 // setting any more: one phone, one API, one repo.
@@ -35,7 +36,11 @@ const FILES = {
   score: "pulse/score.md",
   money: "pulse/money-log.md",
   drafts: "pulse/today-drafts.md",
+  staples: "pulse/food-staples.md",
+  foodPlan: "pulse/food-plan.md",
+  shopping: "pulse/shopping.md",
 };
+const FOOD_FILES = [FILES.staples, FILES.foodPlan, FILES.shopping];
 const LS = { token: "capture.appToken", queue: "capture.queue", cache: "capture.filecache", workout: "capture.workoutState", notNow: "capture.notnow" };
 const SECTIONS = ["Business", "Personal", "Financial"];
 const PRI_ORDER = { High: 0, Medium: 1, Low: 2 };
@@ -179,8 +184,8 @@ async function withFiles(paths, paint) {
   paint(offline);
 }
 
-async function write(path, transform, message) {
-  const written = await gh.mutateFile(path, transform, message);
+async function write(path, transform, message, opts) {
+  const written = await gh.mutateFile(path, transform, message, opts);
   noteWritten(path, written);
   return written;
 }
@@ -196,7 +201,7 @@ function setStatus(msg, cls = "") {
 }
 
 // ---------- tabs ----------
-const TABS = ["today", "people", "tasks", "workout", "score"];
+const TABS = ["today", "people", "tasks", "food", "workout", "score"];
 const LOADERS = {};
 function activeTab() { return TABS.find((t) => !$(`tab-${t}`).classList.contains("hidden")); }
 function showTab(name, { push = true } = {}) {
@@ -221,6 +226,7 @@ function tabForPath(path) {
   if (path === FILES.brief) return "today";
   if (path === FILES.contacted) return "people";
   if (path === FILES.score || path === FILES.money) return "score";
+  if (FOOD_FILES.includes(path)) return "food";
   if (path.startsWith("pulse/workout") || path === FILES.todayWorkout) return "workout";
   return null;
 }
@@ -869,6 +875,10 @@ $("tSave").onclick = async () => {
     $("tSave").disabled = false;
   }
 };
+
+// ---------- Food ----------
+const food = createFoodTab({ el, btn, header, h2, offlineNote, setStatus, text, write, today, root: $("tab-food"), $, files: FILES });
+LOADERS.food = () => withFiles(FOOD_FILES, food.paint);
 
 // ---------- Workout ----------
 LOADERS.workout = () => withFiles([FILES.todayWorkout, FILES.ledger, FILES.program, FILES.brief], paintWorkout);
