@@ -93,7 +93,8 @@ export class GitHubClient {
   // get -> transform -> put. All writes through this client are serialized
   // (concurrent callers queue up), and sha conflicts are retried with a
   // growing backoff because the Contents API can serve a stale read right
-  // after a write.
+  // after a write. For the same reason opts.retryTransform also retries a
+  // transform that throws: its line may not be in the stale copy yet.
   async mutateFile(path, transform, message, opts = {}) {
     const run = () => this.#mutateNow(path, transform, message, opts);
     const turn = (this.#writeChain || Promise.resolve()).then(run, run);
@@ -106,15 +107,23 @@ export class GitHubClient {
   async #mutateNow(path, transform, message, opts) {
     const retries = opts.retries ?? 4;
     const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    const backoff = (attempt) => sleep(500 * (attempt + 1));
     for (let attempt = 0; attempt < retries; attempt++) {
       const file = await this.getFile(path);
-      const updated = transform(file.content);
+      let updated;
+      try {
+        updated = transform(file.content);
+      } catch (e) {
+        if (!opts.retryTransform || attempt === retries - 1) throw e;
+        await backoff(attempt);
+        continue;
+      }
       const res = await this.putFile(path, updated, file.sha, message);
       // resolve with what was written: a refetch right after a write can
       // return stale content, so callers must render from this instead
       if (res.ok) return updated;
       if (res.status !== 409 && res.status !== 422) throw new Error(`write ${path} failed (${res.status})`);
-      if (attempt < retries - 1) await sleep(500 * (attempt + 1));
+      if (attempt < retries - 1) await backoff(attempt);
     }
     throw new Error(`write ${path} failed: conflict, try again`);
   }

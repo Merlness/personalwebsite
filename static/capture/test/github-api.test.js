@@ -187,6 +187,76 @@ test("mutateFile surfaces transform errors without writing", async () => {
   assert.equal(fetch.calls.length, 1, "no PUT attempted");
 });
 
+// Right after a write the Contents API can serve the old file, so the line
+// that a transform looks for is not there yet. retryTransform reads again.
+const methods = (fetch) => fetch.calls.map((c) => c.opts.method || "GET");
+
+function checkOffEggs(content) {
+  if (!content.includes("- [ ] eggs")) throw new Error("That item changed. Refresh and try again.");
+  return content.replace("- [ ] eggs", "- [x] eggs");
+}
+
+test("mutateFile with retryTransform runs a transform that threw again on a fresh read", async () => {
+  const fetch = fakeFetch([
+    { status: 200, body: { content: utf8ToB64("- [ ] milk\n"), sha: "old" } }, // stale read
+    { status: 200, body: { content: utf8ToB64("- [ ] milk\n- [ ] eggs\n"), sha: "new" } },
+    { status: 200, body: {} },
+  ]);
+  const gh = new GitHubClient(CFG, fetch);
+  const written = await gh.mutateFile("shopping.md", checkOffEggs, "msg", { retryTransform: true, sleep: async () => {} });
+  assert.equal(written, "- [ ] milk\n- [x] eggs\n");
+  assert.deepEqual(methods(fetch), ["GET", "GET", "PUT"], "no PUT for the failed attempt");
+  assert.equal(JSON.parse(fetch.calls[2].opts.body).sha, "new");
+});
+
+test("mutateFile with retryTransform throws the last transform error unchanged, and writes nothing", async () => {
+  const read = { status: 200, body: { content: utf8ToB64("v1\n"), sha: "s1" } };
+  const fetch = fakeFetch([read, read, read]);
+  const gh = new GitHubClient(CFG, fetch);
+  const thrown = [];
+  const alwaysThrows = () => {
+    thrown.push(new Error(`attempt ${thrown.length + 1}`));
+    throw thrown.at(-1);
+  };
+  await assert.rejects(
+    () => gh.mutateFile("shopping.md", alwaysThrows, "msg", { retryTransform: true, retries: 3, sleep: async () => {} }),
+    (err) => err === thrown[2]
+  );
+  assert.deepEqual(methods(fetch), ["GET", "GET", "GET"]);
+});
+
+test("mutateFile with retryTransform waits as long as it does for conflicts", async () => {
+  const read = { status: 200, body: { content: utf8ToB64("v1\n"), sha: "s1" } };
+  const conflict = { status: 409, body: {} };
+  const waitsFor = async (handlers, transform) => {
+    const sleeps = [];
+    const gh = new GitHubClient(CFG, fakeFetch(handlers));
+    const opts = { retryTransform: true, retries: 3, sleep: async (ms) => sleeps.push(ms) };
+    await assert.rejects(() => gh.mutateFile("shopping.md", transform, "msg", opts));
+    return sleeps;
+  };
+  const conflictWaits = await waitsFor([read, conflict, read, conflict, read, conflict], (c) => c);
+  const throwWaits = await waitsFor([read, read, read], () => { throw new Error("not there yet"); });
+  assert.equal(conflictWaits.length, 2);
+  assert.deepEqual(throwWaits, conflictWaits);
+});
+
+test("mutateFile without retryTransform fails at once, even when a second read would work", async () => {
+  const fetch = fakeFetch([
+    { status: 200, body: { content: utf8ToB64("- [ ] milk\n"), sha: "old" } },
+    { status: 200, body: { content: utf8ToB64("- [ ] milk\n- [ ] eggs\n"), sha: "new" } },
+    { status: 200, body: {} },
+  ]);
+  const sleeps = [];
+  const gh = new GitHubClient(CFG, fetch);
+  await assert.rejects(
+    () => gh.mutateFile("shopping.md", checkOffEggs, "msg", { sleep: async (ms) => sleeps.push(ms) }),
+    { message: "That item changed. Refresh and try again." }
+  );
+  assert.deepEqual(methods(fetch), ["GET"]);
+  assert.deepEqual(sleeps, []);
+});
+
 test("apiBase reroutes requests to the proxy, default stays GitHub", async () => {
   const fetch1 = fakeFetch([{ status: 200, body: { content: utf8ToB64("x"), sha: "s" } }]);
   const gh1 = new GitHubClient({ ...CFG, apiBase: "https://merl-capture-api.fly.dev" }, fetch1);
