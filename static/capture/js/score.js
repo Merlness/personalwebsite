@@ -30,7 +30,7 @@ export function parseScore(md) {
   return out;
 }
 
-// pulse/money-log.md: "- 2026-12-04 15:04 | payment $2,000 | Ethos training"
+// pulse/money-log.md: "- 2026-12-04 15:04 | payment $2,000 | Atlas training"
 // Only payments count toward the month. Proposals and invoices are actions.
 const MONEY_LINE = /^- (\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})? \| (.+)$/;
 

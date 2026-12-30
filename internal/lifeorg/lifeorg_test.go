@@ -409,7 +409,7 @@ func TestUpdateGivesUpAfterFourAttempts(t *testing.T) {
 }
 
 func TestUpdateWritesNothingWhenEditDeclines(t *testing.T) {
-	gh := newFakeGitHub(t, map[string]string{"pulse/contacted.md": "- 2026-12-04 | Tammy Abernethy\n"})
+	gh := newFakeGitHub(t, map[string]string{"pulse/contacted.md": "- 2026-12-04 | Tessa Aldridge\n"})
 
 	wrote, err := Update(context.Background(), newClient(gh.URL), "pulse/contacted.md", "m", func(old string) (string, bool) {
 		return "this must not be written", false
@@ -421,7 +421,7 @@ func TestUpdateWritesNothingWhenEditDeclines(t *testing.T) {
 	if got := gh.putRequests(); got != 0 {
 		t.Errorf("Update sent %d writes, want none", got)
 	}
-	if got := gh.file("pulse/contacted.md"); got != "- 2026-12-04 | Tammy Abernethy\n" {
+	if got := gh.file("pulse/contacted.md"); got != "- 2026-12-04 | Tessa Aldridge\n" {
 		t.Errorf("file = %q", got)
 	}
 }

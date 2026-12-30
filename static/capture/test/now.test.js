@@ -11,12 +11,12 @@ const kinds = (moves) => moves.map((m) => m.kind);
 test("a task due inside 48 hours comes first, before people and training", () => {
   const moves = ladder({
     today: TODAY, minutes: 9 * 60,
-    openPeople: [person("Tammy Abernethy")],
-    tasks: [task("Low", "2026-12-07", "**Watch for the invite.**"), task("High", "2026-12-07", "**Verizon grant.** more"), task("Medium", "2026-12-15", "Later")],
+    openPeople: [person("Tessa Aldridge")],
+    tasks: [task("Low", "2026-12-07", "**Watch for the invite.**"), task("High", "2026-12-07", "**Cornershop grant.** more"), task("Medium", "2026-12-15", "Later")],
     workout,
   });
   assert.deepEqual(kinds(moves), ["deadline", "deadline", "person", "workout"]);
-  assert.equal(taskTitle(moves[0].task.text), "Verizon grant.", "same due date: High before Low");
+  assert.equal(taskTitle(moves[0].task.text), "Cornershop grant.", "same due date: High before Low");
 });
 
 test("the workout sits after people before 11:00 and before them from 11:00", () => {
@@ -41,7 +41,7 @@ test("money, then recent overdue tasks, then the parked check; older overdue nev
       task("High", "2026-11-20", "Fifteen days late"),
       task("High", null, "No date"),
     ],
-    money: { action: "Send the Ethos invoice.", loggedToday: false },
+    money: { action: "Send the Atlas invoice.", loggedToday: false },
     parkedCheck: { title: "Old lead", why: "He replied.", task: {} },
   });
   assert.deepEqual(kinds(moves), ["money", "overdue", "overdue", "parked"]);
@@ -66,8 +66,8 @@ test("an empty ladder means nothing is owed", () => {
 });
 
 test("task keys are stable and differ between tasks", () => {
-  const a = task("High", null, "**Verizon grant.** updated notes change");
-  const b = task("High", null, "**Verizon grant.** other notes");
+  const a = task("High", null, "**Cornershop grant.** updated notes change");
+  const b = task("High", null, "**Cornershop grant.** other notes");
   assert.equal(taskKey(a), taskKey(b), "the key follows the title, not the notes");
   assert.notEqual(taskKey(a), taskKey(task("High", null, "**Other.**")));
   assert.match(taskKey(a), /^t[0-9a-f]{8}$/);

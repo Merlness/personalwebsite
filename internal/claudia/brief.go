@@ -26,7 +26,7 @@ type Brief struct {
 
 var (
 	briefDateRE = regexp.MustCompile(`(?m)^Date:\s*(\d{4}-\d{2}-\d{2})`)
-	// "1. **Tammy Abernethy** — new draft, ..." The separator after the name
+	// "1. **Tessa Aldridge** — new draft, ..." The separator after the name
 	// varies (em dash, hyphen, colon), so it is optional.
 	briefItemRE = regexp.MustCompile(`^\d+\.\s+\*\*(.+?)\*\*\s*[—–:-]?\s*(.*)$`)
 	// A markdown link at the very end of a pick line: "[Gmail](https://...)".

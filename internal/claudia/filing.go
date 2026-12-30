@@ -122,7 +122,7 @@ func InsertUnderUnprocessed(content, entry string) string {
 	return blankRuns.ReplaceAllString(strings.TrimLeft(joined, "\n"), "\n\n")
 }
 
-// Slug turns a name into a file name: "Tammy Abernethy" -> "tammy-abernethy".
+// Slug turns a name into a file name: "Tessa Aldridge" -> "tessa-aldridge".
 // Accents are folded for the common Spanish letters so "Doña" files as "dona".
 func Slug(name string) string {
 	fold := strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")

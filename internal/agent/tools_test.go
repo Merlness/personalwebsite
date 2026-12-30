@@ -181,7 +181,7 @@ func runTool(t *testing.T, store *fakeStore, name string, input any) (out string
 	return results[0].text, results[0].isErr, written
 }
 
-const tasksDoc = "# Tasks\n\n## Business\n\n- [ ] Apply for the Verizon grant\n- [ ] Leg day Friday\n\n## Personal\n\n- [ ] Call Mom\n"
+const tasksDoc = "# Tasks\n\n## Business\n\n- [ ] Apply for the Cornershop grant\n- [ ] Leg day Friday\n\n## Personal\n\n- [ ] Call Mom\n"
 
 func TestEditFileReplacesOneUniqueAnchor(t *testing.T) {
 	store := &fakeStore{files: map[string]string{"tasks.md": tasksDoc}}
@@ -223,18 +223,18 @@ func TestEditFileRefusesAnUnclearEdit(t *testing.T) {
 
 func TestSearchFindsLinesWithPathAndNumber(t *testing.T) {
 	store := &fakeStore{files: map[string]string{
-		"tasks.md":               tasksDoc,
-		"inbox.md":               "## Unprocessed\n\n- [ ] Ask Jesse about the 18th\n",
-		"pulse/daily-brief.md":   "## Today\n\n1. **Jesse Huston** — owes a reply\n",
-		"pulse/nested/deep.md":   "Jesse in a subfolder\n",
-		"people/jesse-huston.md": "# Jesse Huston\n\n## Log\n- 2026-12-01 promised Jesse the deck\n",
-		"README.md":              "Jesse is not in the default set\n",
+		"tasks.md":             tasksDoc,
+		"inbox.md":             "## Unprocessed\n\n- [ ] Ask Jonas about the 18th\n",
+		"pulse/daily-brief.md": "## Today\n\n1. **Jonas Hale** — owes a reply\n",
+		"pulse/nested/deep.md": "Jonas in a subfolder\n",
+		"people/jonas-hale.md": "# Jonas Hale\n\n## Log\n- 2026-12-01 promised Jonas the deck\n",
+		"README.md":            "Jonas is not in the default set\n",
 	}}
-	out, isErr, _ := runTool(t, store, "search", map[string]string{"query": "JESSE"})
+	out, isErr, _ := runTool(t, store, "search", map[string]string{"query": "JONAS"})
 	if isErr {
 		t.Fatal(out)
 	}
-	for _, want := range []string{"inbox.md:3: - [ ] Ask Jesse about the 18th", "pulse/daily-brief.md:3: 1. **Jesse Huston** — owes a reply"} {
+	for _, want := range []string{"inbox.md:3: - [ ] Ask Jonas about the 18th", "pulse/daily-brief.md:3: 1. **Jonas Hale** — owes a reply"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
@@ -245,11 +245,11 @@ func TestSearchFindsLinesWithPathAndNumber(t *testing.T) {
 
 	// A directory searches its own files; a file path searches that file.
 	out, _, _ = runTool(t, store, "search", map[string]string{"query": "promised", "path": "people"})
-	if !strings.Contains(out, "people/jesse-huston.md:4: - 2026-12-01 promised Jesse the deck") {
+	if !strings.Contains(out, "people/jonas-hale.md:4: - 2026-12-01 promised Jonas the deck") {
 		t.Errorf("people search:\n%s", out)
 	}
-	out, _, _ = runTool(t, store, "search", map[string]string{"query": "verizon", "path": "tasks.md"})
-	if !strings.Contains(out, "tasks.md:5: - [ ] Apply for the Verizon grant") {
+	out, _, _ = runTool(t, store, "search", map[string]string{"query": "cornershop", "path": "tasks.md"})
+	if !strings.Contains(out, "tasks.md:5: - [ ] Apply for the Cornershop grant") {
 		t.Errorf("file search:\n%s", out)
 	}
 	out, isErr, _ = runTool(t, store, "search", map[string]string{"query": "nothing like this"})

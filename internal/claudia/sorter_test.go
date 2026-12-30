@@ -39,7 +39,7 @@ func apiReply(stop string, blocks string) string {
 func TestClaudeSorterRequestAndReply(t *testing.T) {
 	// Read by type: even with thinking off, the answer is found by block
 	// type, never by position.
-	answer := `{\"kind\":\"person\",\"person\":\"Jesse Huston\",\"text\":\"Jesse asks about the 18th\",\"follow_up\":\"\",\"done\":false}`
+	answer := `{\"kind\":\"person\",\"person\":\"Jonas Hale\",\"text\":\"Jonas asks about the 18th\",\"follow_up\":\"\",\"done\":false}`
 	sorter, got := sorterAgainst(t, apiReply("end_turn",
 		`{"type":"thinking","thinking":"","signature":"sig"},{"type":"text","text":"`+answer+`"}`))
 
@@ -50,7 +50,7 @@ func TestClaudeSorterRequestAndReply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if route.Kind != KindPerson || route.Person != "Jesse Huston" || route.Text != "Jesse asks about the 18th" {
+	if route.Kind != KindPerson || route.Person != "Jonas Hale" || route.Text != "Jonas asks about the 18th" {
 		t.Errorf("route = %+v", route)
 	}
 

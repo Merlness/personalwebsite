@@ -3,10 +3,10 @@
 // exact draft in Gmail.
 //
 //   ## Full Name
-//   Draft: r-1485460178792830021 | Thread: 1a234630ab6c85e0 | To: a@b.com
+//   Draft: r-1000000000000000007 | Thread: 1a0000000000a002 | To: a@b.com
 //   Subject: Re: Great meeting you
 //
-//   Hi Tammy, ...
+//   Hi Tessa, ...
 
 const GMAIL = "https://mail.google.com/mail/?authuser=merl@bennusystems.com";
 

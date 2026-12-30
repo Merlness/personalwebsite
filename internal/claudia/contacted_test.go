@@ -13,33 +13,33 @@ tags: [contacted, pulse]
 
 # Contacted
 
-- 2026-12-04 14:10 | Tammy Abernethy | emailed the tour dates
-- 2026-12-04 | Logan
-- 2026-12-03 18:00 | Taylor Wellman | yesterday, does not count
+- 2026-12-04 14:10 | Tessa Aldridge | emailed the tour dates
+- 2026-12-04 | Lowell
+- 2026-12-03 18:00 | Thea Winslow | yesterday, does not count
 - not a line
 - 2026-12-04 15:00 |  | no name
 `
 	got := ParseContacted(md, "2026-12-04")
-	if len(got) != 2 || got[0].Name != "Tammy Abernethy" || got[0].Note != "emailed the tour dates" || got[1].Name != "Logan" {
+	if len(got) != 2 || got[0].Name != "Tessa Aldridge" || got[0].Note != "emailed the tour dates" || got[1].Name != "Lowell" {
 		t.Errorf("ParseContacted = %+v", got)
 	}
 }
 
 func TestMatchChase(t *testing.T) {
 	chase := []ChaseItem{
-		{Name: "Tammy Abernethy", Status: ChaseOpen},
-		{Name: "Melissa Villegas Drake", Status: ChaseOpen},
-		{Name: "Melissa Montano", Status: ChaseOpen},
-		{Name: "Logan", Status: ChaseSent},
+		{Name: "Tessa Aldridge", Status: ChaseOpen},
+		{Name: "Marisol Vega Thorne", Status: ChaseOpen},
+		{Name: "Marisol Penn", Status: ChaseOpen},
+		{Name: "Lowell", Status: ChaseSent},
 	}
 	for name, want := range map[string]int{
-		"Tammy Abernethy":        0,
-		"tammy":                  0,
-		"Melissa Villegas Drake": 1,
-		"Melissa":                -1, // two open Melissas: no guess
-		"Logan":                  -1, // already answered
-		"Nobody":                 -1,
-		"":                       -1,
+		"Tessa Aldridge":      0,
+		"tessa":               0,
+		"Marisol Vega Thorne": 1,
+		"Marisol":             -1, // two open Marisols: no guess
+		"Lowell":              -1, // already answered
+		"Nobody":              -1,
+		"":                    -1,
 	} {
 		if got := MatchChase(chase, name); got != want {
 			t.Errorf("MatchChase(%q) = %d, want %d", name, got, want)
@@ -50,63 +50,63 @@ func TestMatchChase(t *testing.T) {
 func TestContactedListStopsTheChase(t *testing.T) {
 	f := newFixture(t)
 	f.tickAt(8, 31)
-	f.files.files[pathContacted] = "# Contacted\n\n- 2026-12-04 10:02 | Tammy Abernethy | emailed from Claude Code\n- 2026-12-04 10:05 | Logan\n"
+	f.files.files[pathContacted] = "# Contacted\n\n- 2026-12-04 10:02 | Tessa Aldridge | emailed from Claude Code\n- 2026-12-04 10:05 | Lowell\n"
 
 	f.tickAt(12, 30)
 	chase := f.out.last()
 	if chase.Slot != SlotChase1 {
 		t.Fatalf("last message = %+v", chase)
 	}
-	if strings.Contains(chase.Text, "Tammy") || strings.Contains(chase.Text, "Logan") {
+	if strings.Contains(chase.Text, "Tessa") || strings.Contains(chase.Text, "Lowell") {
 		t.Errorf("chase names people already handled elsewhere: %q", chase.Text)
 	}
-	// One row, for the first person still open: Taylor.
+	// One row, for the first person still open: Thea.
 	if len(chase.Rows) != 1 || chase.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
-		t.Errorf("rows = %+v, want Taylor's row only", chase.Rows)
+		t.Errorf("rows = %+v, want Thea's row only", chase.Rows)
 	}
-	if !strings.Contains(chase.Text, "\nNext: **Taylor Wellman**") {
+	if !strings.Contains(chase.Text, "\nNext: **Thea Winslow**") {
 		t.Errorf("chase text = %q", chase.Text)
 	}
 	st := f.state(t)
 	if st.Chase[0].Status != ChaseSent || !strings.Contains(st.Chase[0].Reason, "emailed from Claude Code") {
-		t.Errorf("Tammy = %+v", st.Chase[0])
+		t.Errorf("Tessa = %+v", st.Chase[0])
 	}
 }
 
 func TestContactedListIsReadAtMostEveryFiveMinutes(t *testing.T) {
 	f := newFixture(t)
 	f.tickAt(8, 31)
-	f.files.files[pathContacted] = "- 2026-12-04 | Tammy Abernethy\n"
-	f.tickAt(8, 32) // read here: Tammy marked
-	f.files.files[pathContacted] += "- 2026-12-04 | Logan\n"
-	f.tickAt(8, 34) // too soon: Logan still open
+	f.files.files[pathContacted] = "- 2026-12-04 | Tessa Aldridge\n"
+	f.tickAt(8, 32) // read here: Tessa marked
+	f.files.files[pathContacted] += "- 2026-12-04 | Lowell\n"
+	f.tickAt(8, 34) // too soon: Lowell still open
 	if st := f.state(t); st.Chase[3].Status != ChaseOpen {
 		t.Errorf("read again before five minutes passed")
 	}
 	f.tickAt(8, 38)
 	if st := f.state(t); st.Chase[3].Status != ChaseSent {
-		t.Errorf("Logan not marked after five minutes")
+		t.Errorf("Lowell not marked after five minutes")
 	}
 }
 
 func TestTellingClaudiaAlsoAnswersTheList(t *testing.T) {
 	f := newFixture(t)
 	f.tickAt(8, 31)
-	f.sorter.route = Route{Kind: KindPerson, Person: "Taylor", Done: true}
-	f.svc.HandleMessage(context.Background(), In{Text: "Emailed Taylor about the January date"})
+	f.sorter.route = Route{Kind: KindPerson, Person: "Thea", Done: true}
+	f.svc.HandleMessage(context.Background(), In{Text: "Emailed Thea about the January date"})
 
 	if st := f.state(t); st.Chase[1].Status != ChaseSent {
-		t.Errorf("Taylor = %+v, want sent", st.Chase[1])
+		t.Errorf("Thea = %+v, want sent", st.Chase[1])
 	}
-	if !strings.Contains(f.files.files["people/taylor-wellman.md"], "Emailed Taylor about the January date") {
+	if !strings.Contains(f.files.files["people/thea-winslow.md"], "Emailed Thea about the January date") {
 		t.Errorf("the note was not filed")
 	}
 
 	// A plan is not a send.
-	f.sorter.route = Route{Kind: KindPerson, Person: "Logan", Done: false}
-	f.svc.HandleMessage(context.Background(), In{Text: "Need to call Logan tomorrow"})
+	f.sorter.route = Route{Kind: KindPerson, Person: "Lowell", Done: false}
+	f.svc.HandleMessage(context.Background(), In{Text: "Need to call Lowell tomorrow"})
 	if st := f.state(t); st.Chase[3].Status != ChaseOpen {
-		t.Errorf("a plan marked Logan sent")
+		t.Errorf("a plan marked Lowell sent")
 	}
 }
 
@@ -123,7 +123,7 @@ func TestSentTapWritesOneContactedLine(t *testing.T) {
 		t.Fatal("a Sent tap should write the contacted line after the ack")
 	}
 	res.After(context.Background())
-	want := contactedHeader + "- 2026-12-04 09:07 | Tammy Abernethy | sent, tapped Sent in Discord\n"
+	want := contactedHeader + "- 2026-12-04 09:07 | Tessa Aldridge | sent, tapped Sent in Discord\n"
 	if got := f.files.files[pathContacted]; got != want {
 		t.Fatalf("contacted.md:\n%q\nwant:\n%q", got, want)
 	}
@@ -133,29 +133,29 @@ func TestSentTapWritesOneContactedLine(t *testing.T) {
 		res.After(context.Background())
 	}
 	f.tickAt(9, 30)
-	if got := f.files.files[pathContacted]; strings.Count(got, "Tammy Abernethy") != 1 {
-		t.Errorf("Tammy has more than one line:\n%s", got)
+	if got := f.files.files[pathContacted]; strings.Count(got, "Tessa Aldridge") != 1 {
+		t.Errorf("Tessa has more than one line:\n%s", got)
 	}
 }
 
 func TestContactedLineIsWrittenOncePerPersonPerDay(t *testing.T) {
 	f := newFixture(t)
-	// Another session already wrote Tammy today, after the bot loaded the list.
+	// Another session already wrote Tessa today, after the bot loaded the list.
 	f.tickAt(8, 31)
-	f.files.files[pathContacted] = contactedHeader + "- 2026-12-04 08:40 | Tammy Abernethy | emailed from Claude Code\n"
+	f.files.files[pathContacted] = contactedHeader + "- 2026-12-04 08:40 | Tessa Aldridge | emailed from Claude Code\n"
 	f.clock = at(8, 32) // before the next five-minute read
 	res := f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
 	if res.After != nil {
 		res.After(context.Background())
 	}
-	if got := f.files.files[pathContacted]; strings.Count(got, "Tammy Abernethy") != 1 {
+	if got := f.files.files[pathContacted]; strings.Count(got, "Tessa Aldridge") != 1 {
 		t.Errorf("a second line was written:\n%s", got)
 	}
 	// A line from yesterday does not block today's.
-	f.files.files[pathContacted] = contactedHeader + "- 2026-12-03 18:00 | Taylor Wellman | sent\n"
+	f.files.files[pathContacted] = contactedHeader + "- 2026-12-03 18:00 | Thea Winslow | sent\n"
 	res = f.svc.HandleButton(context.Background(), "chase:sent:1:2026-12-04", "m1")
 	res.After(context.Background())
-	if got := f.files.files[pathContacted]; strings.Count(got, "Taylor Wellman") != 2 {
+	if got := f.files.files[pathContacted]; strings.Count(got, "Thea Winslow") != 2 {
 		t.Errorf("today's line is missing:\n%s", got)
 	}
 }
@@ -170,8 +170,8 @@ func TestSkipWritesASkippedLine(t *testing.T) {
 	res = f.svc.HandleSkip(context.Background(), "chase:skip:4:2026-12-04", "")
 	res.After(context.Background())
 	got := f.files.files[pathContacted]
-	if !strings.Contains(got, "- 2026-12-04 10:00 | Logan | skipped, he already called me\n") ||
-		!strings.Contains(got, "- 2026-12-04 10:00 | J Solinsky | skipped\n") {
+	if !strings.Contains(got, "- 2026-12-04 10:00 | Lowell | skipped, he already called me\n") ||
+		!strings.Contains(got, "- 2026-12-04 10:00 | J Sorensen | skipped\n") {
 		t.Errorf("contacted.md:\n%s", got)
 	}
 }
@@ -181,15 +181,15 @@ func TestTellingClaudiaWritesAContactedLine(t *testing.T) {
 	f.files.files[pathContacted] = contactedHeader
 	f.tickAt(8, 31)
 	f.clock = at(13, 15)
-	f.sorter.route = Route{Kind: KindPerson, Person: "Taylor", Done: true}
-	f.svc.HandleMessage(context.Background(), In{Text: "Emailed Taylor about the January date"})
-	if got := f.files.files[pathContacted]; !strings.HasSuffix(got, "- 2026-12-04 13:15 | Taylor Wellman | reached, told Claudia\n") {
+	f.sorter.route = Route{Kind: KindPerson, Person: "Thea", Done: true}
+	f.svc.HandleMessage(context.Background(), In{Text: "Emailed Thea about the January date"})
+	if got := f.files.files[pathContacted]; !strings.HasSuffix(got, "- 2026-12-04 13:15 | Thea Winslow | reached, told Claudia\n") {
 		t.Errorf("contacted.md:\n%s", got)
 	}
 	// A plan is not a reach.
-	f.sorter.route = Route{Kind: KindPerson, Person: "Logan", Done: false}
-	f.svc.HandleMessage(context.Background(), In{Text: "Need to call Logan tomorrow"})
-	if strings.Contains(f.files.files[pathContacted], "Logan") {
+	f.sorter.route = Route{Kind: KindPerson, Person: "Lowell", Done: false}
+	f.svc.HandleMessage(context.Background(), In{Text: "Need to call Lowell tomorrow"})
+	if strings.Contains(f.files.files[pathContacted], "Lowell") {
 		t.Errorf("a plan wrote a contacted line")
 	}
 }
@@ -207,7 +207,7 @@ func TestContactedWriteSurvivesAGitHubOutage(t *testing.T) {
 	}
 	f.files.fail = false
 	f.tickAt(9, 20)
-	if got := f.files.files[pathContacted]; !strings.HasSuffix(got, "- 2026-12-04 09:07 | Tammy Abernethy | sent, tapped Sent in Discord\n") {
+	if got := f.files.files[pathContacted]; !strings.HasSuffix(got, "- 2026-12-04 09:07 | Tessa Aldridge | sent, tapped Sent in Discord\n") {
 		t.Errorf("the parked line was not written after GitHub came back:\n%s", got)
 	}
 	if st := f.state(t); len(st.UnsavedContacts) != 0 {
@@ -216,7 +216,7 @@ func TestContactedWriteSurvivesAGitHubOutage(t *testing.T) {
 }
 
 func TestContactedSkippedLineMarksSkipped(t *testing.T) {
-	md := "- 2026-12-04 10:00 | Logan | skipped, he called me\n- 2026-12-04 10:01 | Tammy Abernethy | Skipped\n- 2026-12-04 10:02 | Taylor Wellman | sent, tapped Sent in Discord\n"
+	md := "- 2026-12-04 10:00 | Lowell | skipped, he called me\n- 2026-12-04 10:01 | Tessa Aldridge | Skipped\n- 2026-12-04 10:02 | Thea Winslow | sent, tapped Sent in Discord\n"
 	got := ParseContacted(md, "2026-12-04")
 	if len(got) != 3 || !got[0].Skipped || !got[1].Skipped || got[2].Skipped {
 		t.Fatalf("ParseContacted = %+v", got)

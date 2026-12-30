@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const gmailTammy = "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a234630ab6c85e0"
+const gmailTessa = "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a0000000000a002"
 
 // planBrief is the brief after the morning run adds Workout, Money, and a
 // Gmail link at the end of each pick line.
@@ -16,9 +16,9 @@ Date: 2026-12-04 (Friday. Written by the cloud morning run, single pass.)
 
 ## Today
 
-1. **Tammy Abernethy** — new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day. [Gmail](` + gmailTammy + `)
-2. **Taylor Wellman** — draft re-confirmed accurate, 30 days. [Gmail](https://evil.example.com/x)
-3. **Melissa Villegas Drake** — draft edited, 25 days.
+1. **Tessa Aldridge** — new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day. [Gmail](` + gmailTessa + `)
+2. **Thea Winslow** — draft re-confirmed accurate, 30 days. [Gmail](https://evil.example.com/x)
+3. **Marisol Vega Thorne** — draft edited, 25 days.
 
 ## Workout
 
@@ -26,11 +26,11 @@ Day 1, Absolute Force, 45 minutes. Week: 0 of 3 done.
 
 ## Money
 
-Send the Ethos Engineers invoice for the 11/19 training.
+Send the Atlas Engineers invoice for the 11/19 training.
 
 ## Questions
 
-1. **Kevin Devlin's Monday visit.** Still send the confirmation?
+1. **Kellan Dorsey's Monday visit.** Still send the confirmation?
 `
 
 func TestParseBriefReadsWorkoutMoneyAndLinks(t *testing.T) {
@@ -41,16 +41,16 @@ func TestParseBriefReadsWorkoutMoneyAndLinks(t *testing.T) {
 	if b.Workout != "Day 1, Absolute Force, 45 minutes. Week: 0 of 3 done." {
 		t.Errorf("workout = %q", b.Workout)
 	}
-	if b.Money != "Send the Ethos Engineers invoice for the 11/19 training." {
+	if b.Money != "Send the Atlas Engineers invoice for the 11/19 training." {
 		t.Errorf("money = %q", b.Money)
 	}
-	tammy := b.People[0]
-	if tammy.Link != gmailTammy || strings.Contains(tammy.Note, "Gmail") || !strings.HasSuffix(tammy.Note, "1 day.") {
-		t.Errorf("Tammy = %+v", tammy)
+	tessa := b.People[0]
+	if tessa.Link != gmailTessa || strings.Contains(tessa.Note, "Gmail") || !strings.HasSuffix(tessa.Note, "1 day.") {
+		t.Errorf("Tessa = %+v", tessa)
 	}
 	// A link that is not Gmail is stripped and never used.
-	if taylor := b.People[1]; taylor.Link != "" || strings.Contains(taylor.Note, "evil") {
-		t.Errorf("Taylor = %+v", taylor)
+	if thea := b.People[1]; thea.Link != "" || strings.Contains(thea.Note, "evil") {
+		t.Errorf("Thea = %+v", thea)
 	}
 
 	// An old brief with neither section still parses.
@@ -61,16 +61,16 @@ func TestParseBriefReadsWorkoutMoneyAndLinks(t *testing.T) {
 }
 
 func TestBriefLinkIsTheFallbackForTheLedgerLink(t *testing.T) {
-	chase := []ChaseItem{{Name: "Tammy Abernethy", Link: gmailTammy}, {Name: "Taylor Wellman", Link: gmailTammy}}
+	chase := []ChaseItem{{Name: "Tessa Aldridge", Link: gmailTessa}, {Name: "Thea Winslow", Link: gmailTessa}}
 	Enrich(chase, map[string]ThreadInfo{
-		"tammy-abernethy": {Org: "Center"},                        // no thread id: keep the brief link
-		"taylor-wellman":  {Org: "X", Thread: "19a2b3c4d5e6f7a8"}, // the ledger link wins
+		"tessa-aldridge": {Org: "Center"},                        // no thread id: keep the brief link
+		"thea-winslow":   {Org: "X", Thread: "19a2b3c4d5e6f7a8"}, // the ledger link wins
 	})
-	if chase[0].Link != gmailTammy || chase[0].Org != "Center" {
-		t.Errorf("Tammy = %+v", chase[0])
+	if chase[0].Link != gmailTessa || chase[0].Org != "Center" {
+		t.Errorf("Tessa = %+v", chase[0])
 	}
 	if !strings.HasSuffix(chase[1].Link, "#all/19a2b3c4d5e6f7a8") {
-		t.Errorf("Taylor = %+v", chase[1])
+		t.Errorf("Thea = %+v", chase[1])
 	}
 }
 
@@ -84,13 +84,13 @@ func TestMorningListCarriesTheBriefLink(t *testing.T) {
 	f := planFixture(t)
 	f.tickAt(8, 31)
 	rows := f.out.last().Rows
-	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][2].URL != gmailTammy {
-		t.Errorf("Tammy's row = %+v", rows)
+	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][2].URL != gmailTessa {
+		t.Errorf("Tessa's row = %+v", rows)
 	}
-	// Taylor comes next. Her link was not Gmail, so her row has no link.
+	// Thea comes next. Her link was not Gmail, so her row has no link.
 	res := f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
 	if len(res.Rows) != 1 || len(res.Rows[0]) != 2 {
-		t.Errorf("Taylor's row has a link it should not: %+v", res.Rows)
+		t.Errorf("Thea's row has a link it should not: %+v", res.Rows)
 	}
 }
 
@@ -163,7 +163,7 @@ func TestNewtonNamesTheMoneyActionAndLinksTasks(t *testing.T) {
 	f.tickAt(8, 31)
 	f.tickAt(16, 15)
 	ask := f.out.last()
-	if ask.Voice != Newton || !strings.Contains(ask.Text, "\nToday's money action: Send the Ethos Engineers invoice for the 11/19 training.") {
+	if ask.Voice != Newton || !strings.Contains(ask.Text, "\nToday's money action: Send the Atlas Engineers invoice for the 11/19 training.") {
 		t.Fatalf("money ask = %q", ask.Text)
 	}
 	r := ask.Rows[0]

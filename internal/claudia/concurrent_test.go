@@ -85,9 +85,9 @@ func TestContactedLineKeepsALineAnotherSessionAddedBetweenTheBotsReadAndItsWrite
 	f.files.files[pathContacted] = contactedHeader
 	f.tickAt(8, 31)
 	f.clock = at(9, 7)
-	// A Claude Code session records Logan after the bot read the list and
-	// before the bot's line for Tammy lands.
-	theirLine := "- 2026-12-04 09:06 | Logan | emailed from Claude Code\n"
+	// A Claude Code session records Lowell after the bot read the list and
+	// before the bot's line for Tessa lands.
+	theirLine := "- 2026-12-04 09:06 | Lowell | emailed from Claude Code\n"
 	raced := false
 	f.files.beforeWrite = func(path string) {
 		if path == pathContacted && !raced {
@@ -105,7 +105,7 @@ func TestContactedLineKeepsALineAnotherSessionAddedBetweenTheBotsReadAndItsWrite
 	if !raced {
 		t.Fatal("the test did not stage the other session's write")
 	}
-	want := contactedHeader + theirLine + "- 2026-12-04 09:07 | Tammy Abernethy | sent, tapped Sent in Discord\n"
+	want := contactedHeader + theirLine + "- 2026-12-04 09:07 | Tessa Aldridge | sent, tapped Sent in Discord\n"
 	if got := f.files.files[pathContacted]; got != want {
 		t.Errorf("contacted.md must hold both lines:\n got %q\nwant %q", got, want)
 	}
@@ -121,9 +121,9 @@ func TestContactedLineIsNotDoubledWhenAnotherSessionWritesThePersonFirst(t *test
 	f.files.files[pathContacted] = contactedHeader
 	f.tickAt(8, 31)
 	f.clock = at(9, 7)
-	// Another session records Tammy after the bot read the list and before
-	// the bot's own line for Tammy lands.
-	theirs := contactedHeader + "- 2026-12-04 09:06 | Tammy Abernethy | emailed from Claude Code\n"
+	// Another session records Tessa after the bot read the list and before
+	// the bot's own line for Tessa lands.
+	theirs := contactedHeader + "- 2026-12-04 09:06 | Tessa Aldridge | emailed from Claude Code\n"
 	raced := false
 	f.files.beforeWrite = func(path string) {
 		if path == pathContacted && !raced {
@@ -188,25 +188,25 @@ func TestNewPersonNoteDoesNotReplaceAFileCreatedBetweenTheBotsReadAndItsWrite(t 
 	f := newFixture(t)
 	f.tickAt(8, 31)
 	f.clock = at(14, 5)
-	f.sorter.route = Route{Kind: KindPerson, Person: "Jesse Huston"}
-	// Another session creates Jesse's file after the bot found none and before
+	f.sorter.route = Route{Kind: KindPerson, Person: "Jonas Hale"}
+	// Another session creates Jonas's file after the bot found none and before
 	// the bot's own new file lands.
-	theirs := "---\ntags: [person]\nname: Jesse Huston\nemail: [jesse@example.com]\n---\n\n# Jesse Huston\n\n## Context\n\nMet at the Tech Council mixer.\n\n## Log\n- 2026-12-04 (Claude Code) Sent the intro email.\n"
+	theirs := "---\ntags: [person]\nname: Jonas Hale\nemail: [jonas@example.com]\n---\n\n# Jonas Hale\n\n## Context\n\nMet at the Tech Council mixer.\n\n## Log\n- 2026-12-04 (Claude Code) Sent the intro email.\n"
 	raced := false
 	f.files.beforeWrite = func(path string) {
-		if path == "people/jesse-huston.md" && !raced {
+		if path == "people/jonas-hale.md" && !raced {
 			raced = true
-			f.files.files["people/jesse-huston.md"] = theirs
+			f.files.files["people/jonas-hale.md"] = theirs
 		}
 	}
 
-	f.svc.HandleMessage(context.Background(), In{Text: "Jesse wants the deck by Friday."})
+	f.svc.HandleMessage(context.Background(), In{Text: "Jonas wants the deck by Friday."})
 
 	if !raced {
 		t.Fatal("the test did not stage the other session's write")
 	}
-	want := theirs + "- 2026-12-04 (Discord) Jesse wants the deck by Friday.\n"
-	if got := f.files.files["people/jesse-huston.md"]; got != want {
+	want := theirs + "- 2026-12-04 (Discord) Jonas wants the deck by Friday.\n"
+	if got := f.files.files["people/jonas-hale.md"]; got != want {
 		t.Errorf("the note must be added to the file the other session created:\n got %q\nwant %q", got, want)
 	}
 }

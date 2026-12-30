@@ -27,15 +27,15 @@ Date: 2026-12-04 (Friday. Written by the cloud morning run, single pass.)
 
 ## Today
 
-1. **Tammy Abernethy** — new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day.
-2. **Taylor Wellman** — draft re-confirmed accurate, 30 days.
-3. **Melissa Villegas Drake** — draft edited (dropped a dead "tonight"), 25 days.
-4. **Logan** — draft re-confirmed accurate, 17 days.
-5. **J Solinsky** — draft re-confirmed accurate, 15 days.
+1. **Tessa Aldridge** — new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day.
+2. **Thea Winslow** — draft re-confirmed accurate, 30 days.
+3. **Marisol Vega Thorne** — draft edited (dropped a dead "tonight"), 25 days.
+4. **Lowell** — draft re-confirmed accurate, 17 days.
+5. **J Sorensen** — draft re-confirmed accurate, 15 days.
 
 ## Questions
 
-1. **Kevin Devlin's Monday visit.** Still send the confirmation?
+1. **Kellan Dorsey's Monday visit.** Still send the confirmation?
 `
 
 // memFiles is an in-memory stand-in for the life-organizer repo. Like GitHub,
@@ -203,10 +203,10 @@ func TestParseBrief(t *testing.T) {
 	if len(people) != 5 {
 		t.Fatalf("people = %d, want 5 (the Questions list must not leak in)", len(people))
 	}
-	if people[0].Name != "Tammy Abernethy" || !strings.HasPrefix(people[0].Note, "new draft") {
+	if people[0].Name != "Tessa Aldridge" || !strings.HasPrefix(people[0].Note, "new draft") {
 		t.Errorf("first = %+v", people[0])
 	}
-	if people[3].Name != "Logan" {
+	if people[3].Name != "Lowell" {
 		t.Errorf("fourth = %+v", people[3])
 	}
 }
@@ -258,7 +258,7 @@ func TestParseCommand(t *testing.T) {
 		t.Errorf("quiet until 3 = %v, %v", q.Until, ok)
 	}
 
-	for _, s := range []string{"I had a hard week at work", "quiet", "job mode", "met Tammy today", "now what do I tell Tammy", "next week I call Logan"} {
+	for _, s := range []string{"I had a hard week at work", "quiet", "job mode", "met Tessa today", "now what do I tell Tessa", "next week I call Lowell"} {
 		if _, ok := ParseCommand(s, now); ok {
 			t.Errorf("ParseCommand(%q) matched, want a normal message", s)
 		}
@@ -311,11 +311,11 @@ func TestDayFlow(t *testing.T) {
 	if morning.Voice != Claudia || len(morning.Rows) != 1 {
 		t.Fatalf("morning = %+v, want one row for one person", morning)
 	}
-	wantMorning := fallback["morning"] + "\n1 of 5: **Tammy Abernethy**, new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day."
+	wantMorning := fallback["morning"] + "\n1 of 5: **Tessa Aldridge**, new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day."
 	if morning.Text != wantMorning {
 		t.Errorf("morning text:\n got %q\nwant %q", morning.Text, wantMorning)
 	}
-	for _, other := range []string{"Taylor", "Melissa", "Logan", "Solinsky"} {
+	for _, other := range []string{"Thea", "Marisol", "Lowell", "Sorensen"} {
 		if strings.Contains(morning.Text, other) {
 			t.Errorf("the morning message names %s; it must show one person only:\n%s", other, morning.Text)
 		}
@@ -330,35 +330,35 @@ func TestDayFlow(t *testing.T) {
 		t.Fatalf("morning fired twice")
 	}
 
-	// Sent on Tammy, Skip with a reason on Logan.
+	// Sent on Tessa, Skip with a reason on Lowell.
 	// The note keeps the sent line and adds the next person; the buttons
 	// become that person's single row.
 	res := f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
-	if want := "Tammy is marked sent.\nNext, 2 of 5: **Taylor Wellman**, draft re-confirmed accurate, 30 days."; res.Note != want {
+	if want := "Tessa is marked sent.\nNext, 2 of 5: **Thea Winslow**, draft re-confirmed accurate, 30 days."; res.Note != want {
 		t.Fatalf("sent note:\n got %q\nwant %q", res.Note, want)
 	}
 	if len(res.Rows) != 1 || res.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
-		t.Fatalf("rows after the sent tap = %+v, want Taylor's row only", res.Rows)
+		t.Fatalf("rows after the sent tap = %+v, want Thea's row only", res.Rows)
 	}
 	if res := f.svc.HandleButton(context.Background(), "chase:skip:3:2026-12-04", "m1"); !res.AskReason {
 		t.Fatalf("skip tap should ask for a reason, got %+v", res)
 	}
 	res = f.svc.HandleSkip(context.Background(), "chase:skip:3:2026-12-04", "he already called me")
-	// Logan was skipped out of order (a button on an older message), so the
-	// next person is still Taylor.
-	if want := "Logan is skipped. Reason: he already called me\nNext, 2 of 5: **Taylor Wellman**, draft re-confirmed accurate, 30 days."; res.Note != want {
+	// Lowell was skipped out of order (a button on an older message), so the
+	// next person is still Thea.
+	if want := "Lowell is skipped. Reason: he already called me\nNext, 2 of 5: **Thea Winslow**, draft re-confirmed accurate, 30 days."; res.Note != want {
 		t.Fatalf("skip note:\n got %q\nwant %q", res.Note, want)
 	}
 	if len(res.Rows) != 1 || res.Rows[0][1].ID != "chase:skip:1:2026-12-04" {
-		t.Fatalf("rows after the skip = %+v, want Taylor's row only", res.Rows)
+		t.Fatalf("rows after the skip = %+v, want Thea's row only", res.Rows)
 	}
 	// A second tap on an answered name changes nothing, and the message
 	// moves on to the person who is next.
 	res = f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
-	if !strings.Contains(res.Note, "already answered") || !strings.Contains(res.Note, "\nNext, 2 of 5: **Taylor Wellman**") || len(res.Rows) != 1 {
+	if !strings.Contains(res.Note, "already answered") || !strings.Contains(res.Note, "\nNext, 2 of 5: **Thea Winslow**") || len(res.Rows) != 1 {
 		t.Errorf("repeat tap = %+v", res)
 	}
-	if res := f.svc.HandleButton(context.Background(), "chase:skip:3:2026-12-04", "m1"); res.AskReason || !strings.Contains(res.Note, "Logan is already answered.\nNext, 2 of 5: **Taylor Wellman**") || len(res.Rows) != 1 {
+	if res := f.svc.HandleButton(context.Background(), "chase:skip:3:2026-12-04", "m1"); res.AskReason || !strings.Contains(res.Note, "Lowell is already answered.\nNext, 2 of 5: **Thea Winslow**") || len(res.Rows) != 1 {
 		t.Errorf("repeat skip tap = %+v", res)
 	}
 
@@ -388,12 +388,12 @@ func TestDayFlow(t *testing.T) {
 	f.tickAt(12, 30)
 	chase := f.out.last()
 	if chase.Voice != Claudia || len(chase.Rows) != 1 || chase.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
-		t.Fatalf("chase-1 = %+v, want Taylor's row only", chase)
+		t.Fatalf("chase-1 = %+v, want Thea's row only", chase)
 	}
-	if want := "3 still open.\nNext: **Taylor Wellman**, draft re-confirmed accurate, 30 days."; chase.Text != want {
+	if want := "3 still open.\nNext: **Thea Winslow**, draft re-confirmed accurate, 30 days."; chase.Text != want {
 		t.Errorf("chase-1 text:\n got %q\nwant %q", chase.Text, want)
 	}
-	for _, other := range []string{"Tammy", "Logan", "Melissa", "Solinsky"} {
+	for _, other := range []string{"Tessa", "Lowell", "Marisol", "Sorensen"} {
 		if strings.Contains(chase.Text, other) {
 			t.Errorf("chase-1 names %s; it must show the next person only: %q", other, chase.Text)
 		}
@@ -567,56 +567,56 @@ func TestSortAndFilePerson(t *testing.T) {
 	f := newFixture(t)
 	f.tickAt(8, 31)
 	f.clock = at(14, 5)
-	f.sorter.route = Route{Kind: KindPerson, Person: "Tammy", FollowUp: "send her the tour dates"}
+	f.sorter.route = Route{Kind: KindPerson, Person: "Tessa", FollowUp: "send her the tour dates"}
 
-	f.svc.HandleMessage(context.Background(), In{Text: "Met Tammy for coffee.\nShe wants a tour in January."})
+	f.svc.HandleMessage(context.Background(), In{Text: "Met Tessa for coffee.\nShe wants a tour in January."})
 
-	// "Tammy" resolves through today's list to her full name.
-	file := f.files.files["people/tammy-abernethy.md"]
-	if !strings.Contains(file, "name: Tammy Abernethy") || !strings.Contains(file, "## Log\n- 2026-12-04 (Discord) Met Tammy for coffee. She wants a tour in January.") {
+	// "Tessa" resolves through today's list to her full name.
+	file := f.files.files["people/tessa-aldridge.md"]
+	if !strings.Contains(file, "name: Tessa Aldridge") || !strings.Contains(file, "## Log\n- 2026-12-04 (Discord) Met Tessa for coffee. She wants a tour in January.") {
 		t.Fatalf("person file:\n%s", file)
 	}
-	if !strings.Contains(f.files.files[pathInbox], "Raw: Follow up with Tammy Abernethy: send her the tour dates") {
+	if !strings.Contains(f.files.files[pathInbox], "Raw: Follow up with Tessa Aldridge: send her the tour dates") {
 		t.Errorf("follow-up not in inbox:\n%s", f.files.files[pathInbox])
 	}
 
 	// A second note appends under the same Log, and does not recreate the file.
-	f.sorter.route = Route{Kind: KindPerson, Person: "Tammy Abernethy"}
+	f.sorter.route = Route{Kind: KindPerson, Person: "Tessa Aldridge"}
 	f.svc.HandleMessage(context.Background(), In{Text: "She confirmed Jan 12."})
-	file = f.files.files["people/tammy-abernethy.md"]
-	if strings.Count(file, "# Tammy Abernethy") != 1 || !strings.HasSuffix(file, "- 2026-12-04 (Discord) She confirmed Jan 12.\n") {
+	file = f.files.files["people/tessa-aldridge.md"]
+	if strings.Count(file, "# Tessa Aldridge") != 1 || !strings.HasSuffix(file, "- 2026-12-04 (Discord) She confirmed Jan 12.\n") {
 		t.Errorf("second note:\n%s", file)
 	}
 }
 
 func TestAmbiguousFirstNameGoesToInbox(t *testing.T) {
 	f := newFixture(t)
-	f.files.files["people/melissa-lamson.md"] = NewPersonFile("Melissa Lamson", "2026-12-01")
-	f.tickAt(8, 31) // today's list has Melissa Villegas Drake
-	f.sorter.route = Route{Kind: KindPerson, Person: "Melissa"}
+	f.files.files["people/marisol-quade.md"] = NewPersonFile("Marisol Quade", "2026-12-01")
+	f.tickAt(8, 31) // today's list has Marisol Vega Thorne
+	f.sorter.route = Route{Kind: KindPerson, Person: "Marisol"}
 
-	f.svc.HandleMessage(context.Background(), In{Text: "Melissa said yes"})
+	f.svc.HandleMessage(context.Background(), In{Text: "Marisol said yes"})
 
-	if !strings.Contains(f.files.files[pathInbox], "Raw: Melissa said yes") {
+	if !strings.Contains(f.files.files[pathInbox], "Raw: Marisol said yes") {
 		t.Errorf("an ambiguous name must land in the inbox, not in a guess")
 	}
-	if strings.Contains(f.files.files["people/melissa-lamson.md"], "said yes") {
+	if strings.Contains(f.files.files["people/marisol-quade.md"], "said yes") {
 		t.Errorf("note was filed to a guessed person")
 	}
-	if _, ok := f.files.files["people/melissa.md"]; ok {
-		t.Errorf("a third Melissa file was created")
+	if _, ok := f.files.files["people/marisol.md"]; ok {
+		t.Errorf("a third Marisol file was created")
 	}
 }
 
 func TestScreenshotTextIsStoredWithTheNote(t *testing.T) {
 	f := newFixture(t)
 	f.tickAt(8, 31)
-	f.sorter.route = Route{Kind: KindPerson, Person: "Jesse Huston", Text: "Jesse: can you do the 18th at noon?"}
+	f.sorter.route = Route{Kind: KindPerson, Person: "Jonas Hale", Text: "Jonas: can you do the 18th at noon?"}
 
 	f.svc.HandleMessage(context.Background(), In{Text: "from LinkedIn", Images: []Image{{MediaType: "image/png", Data: []byte{1}}}})
 
-	file := f.files.files["people/jesse-huston.md"]
-	if !strings.Contains(file, "from LinkedIn [from screenshot: Jesse: can you do the 18th at noon?]") {
+	file := f.files.files["people/jonas-hale.md"]
+	if !strings.Contains(file, "from LinkedIn [from screenshot: Jonas: can you do the 18th at noon?]") {
 		t.Errorf("person file:\n%s", file)
 	}
 }
@@ -678,11 +678,11 @@ func TestMoneyReply(t *testing.T) {
 	if f.out.last().Voice != Newton {
 		t.Fatalf("money ask = %+v", f.out.last())
 	}
-	f.svc.HandleMessage(context.Background(), In{Text: "Sent the Ethos invoice", ReplyTo: ask})
+	f.svc.HandleMessage(context.Background(), In{Text: "Sent the Atlas invoice", ReplyTo: ask})
 	if st := f.state(t); st.Money != "yes" {
 		t.Errorf("money = %q", st.Money)
 	}
-	if !strings.Contains(f.files.files[pathMoneyLog], "| Sent the Ethos invoice") {
+	if !strings.Contains(f.files.files[pathMoneyLog], "| Sent the Atlas invoice") {
 		t.Errorf("money log:\n%s", f.files.files[pathMoneyLog])
 	}
 }
@@ -720,15 +720,15 @@ func TestBuildEntryMatchesThePhoneAppFormat(t *testing.T) {
 
 func TestSlugAndAppendLog(t *testing.T) {
 	for in, want := range map[string]string{
-		"Tammy Abernethy":    "tammy-abernethy",
-		"  J  Solinsky ":     "j-solinsky",
-		"Doña Peña-Ruiz":     "dona-pena-ruiz",
-		"O'Brien, Sean":      "obrien-sean",
-		"../../etc/passwd":   "etcpasswd",
-		"Monica May-Dunn":    "monica-may-dunn",
-		"":                   "",
-		"people/_index":      "people-index",
-		"Anthony  Navarrete": "anthony-navarrete",
+		"Tessa Aldridge":   "tessa-aldridge",
+		"  J  Sorensen ":   "j-sorensen",
+		"Doña Peña-Ruiz":   "dona-pena-ruiz",
+		"O'Brien, Sean":    "obrien-sean",
+		"../../etc/passwd": "etcpasswd",
+		"Mona Fay-Lund":    "mona-fay-lund",
+		"":                 "",
+		"people/_index":    "people-index",
+		"Anton  Navarro":   "anton-navarro",
 	} {
 		if got := Slug(in); got != want {
 			t.Errorf("Slug(%q) = %q, want %q", in, got, want)
@@ -755,9 +755,9 @@ func TestSoulLinesRotate(t *testing.T) {
 	}
 	book := Book{Claudia: soul}
 	st := newState()
-	vars := map[string]string{"name": "Tammy"}
+	vars := map[string]string{"name": "Tessa"}
 	a, b, c := book.Line(st, Claudia, "sent", vars), book.Line(st, Claudia, "sent", vars), book.Line(st, Claudia, "sent", vars)
-	if a != "A Tammy" || b != "B Tammy" || c != "A Tammy" {
+	if a != "A Tessa" || b != "B Tessa" || c != "A Tessa" {
 		t.Errorf("rotation = %q, %q, %q", a, b, c)
 	}
 	// A kind the file does not have falls back to the plain built-in line.

@@ -24,8 +24,8 @@ Priority auto-escalates by due date: within 3 days = High, within 7 days = Mediu
 
 ## Business
 
-- [ ] Low | Due: none | Reach out to Monica re Bennu Systems | Added: 2026-05-13 | Source: Keep ("Monica Follow-up")
-- [ ] High | Due: 2026-06-04 | Look for the Arizona Builders Alliance | Added: 2026-06-04 | Source: Keep ("Sales Organizer")
+- [ ] Low | Due: none | Reach out to Mona re Bennu Systems | Added: 2026-05-13 | Source: Keep ("Mona Follow-up")
+- [ ] High | Due: 2026-06-04 | Look for the Desert Builders Alliance | Added: 2026-06-04 | Source: Keep ("Sales Organizer")
 
 ## Personal
 
@@ -67,10 +67,10 @@ test("parse extracts task fields", () => {
     done: false,
     priority: "Low",
     due: null,
-    text: "Reach out to Monica re Bennu Systems",
+    text: "Reach out to Mona re Bennu Systems",
     added: "2026-05-13",
-    source: 'Keep ("Monica Follow-up")',
-    line: '- [ ] Low | Due: none | Reach out to Monica re Bennu Systems | Added: 2026-05-13 | Source: Keep ("Monica Follow-up")',
+    source: 'Keep ("Mona Follow-up")',
+    line: '- [ ] Low | Due: none | Reach out to Mona re Bennu Systems | Added: 2026-05-13 | Source: Keep ("Mona Follow-up")',
     section: "Business",
   });
   assert.equal(biz[1].due, "2026-06-04");
@@ -110,13 +110,13 @@ test("taskToLine formats per SOP", () => {
     done: false,
     priority: "Medium",
     due: "2026-06-15",
-    text: "Send Alex his one-sheet",
+    text: "Send Avery his one-sheet",
     added: "2026-06-10",
     source: "capture-pwa",
   });
   assert.equal(
     line,
-    "- [ ] Medium | Due: 2026-06-15 | Send Alex his one-sheet | Added: 2026-06-10 | Source: capture-pwa"
+    "- [ ] Medium | Due: 2026-06-15 | Send Avery his one-sheet | Added: 2026-06-10 | Source: capture-pwa"
   );
 });
 
@@ -139,7 +139,7 @@ test("addTask appends to the end of the section task block", () => {
   const lines = out.split("\n");
   const idx = lines.findIndex((l) => l.includes("Email lawyer for referrals"));
   assert.ok(idx > -1);
-  assert.ok(lines[idx - 1].includes("Arizona Builders Alliance"), "appended after last Business task");
+  assert.ok(lines[idx - 1].includes("Desert Builders Alliance"), "appended after last Business task");
   // still parses and the new task is in Business
   const model = parseTasks(out);
   assert.equal(model.sections[0].tasks.length, 3);
@@ -180,12 +180,12 @@ test("completeTask on a missing line throws", () => {
 
 test("updateTask rewrites fields in place", () => {
   const target = parseTasks(SAMPLE).sections[0].tasks[0];
-  const out = updateTask(SAMPLE, target.line, { priority: "High", due: "2026-06-12", text: "Reach out to Monica re a la carte model" });
+  const out = updateTask(SAMPLE, target.line, { priority: "High", due: "2026-06-12", text: "Reach out to Mona re a la carte model" });
   const model = parseTasks(out);
   const t = model.sections[0].tasks[0];
   assert.equal(t.priority, "High");
   assert.equal(t.due, "2026-06-12");
-  assert.equal(t.text, "Reach out to Monica re a la carte model");
+  assert.equal(t.text, "Reach out to Mona re a la carte model");
   assert.equal(t.added, "2026-05-13", "added date preserved");
   assert.equal(model.sections[0].tasks.length, 2, "no duplicate created");
 });
@@ -223,7 +223,7 @@ Example:
 test("deleteTask removes the line entirely and stays parseable", () => {
   const target = parseTasks(SAMPLE).sections[0].tasks[0];
   const out = deleteTask(SAMPLE, target.line);
-  assert.ok(!out.includes("Reach out to Monica"));
+  assert.ok(!out.includes("Reach out to Mona"));
   const model = parseTasks(out);
   assert.equal(model.sections[0].tasks.length, 1);
   assert.ok(!/\n{3,}/.test(out), "no triple blank lines left behind");

@@ -24,8 +24,8 @@ tags: [tasks]
 
 - [ ] Low | Due: 2026-12-06 | **Watch for the Meet invite.** From the organizer. | Added: 2026-12-01 | Source: manual
 - [x] High | Due: 2026-12-04 | **Done already.** | Added: 2026-12-01 | Source: manual
-- [ ] High | Due: 2026-12-06 | **Apply for the Verizon grant.** Two courses first. | Added: 2026-10-08 | Source: keep
-- [ ] Medium | Due: 2026-12-05 | Send the deck to Doug, no bold here | Added: 2026-12-02 | Source: manual
+- [ ] High | Due: 2026-12-06 | **Apply for the Cornershop grant.** Two courses first. | Added: 2026-10-08 | Source: keep
+- [ ] Medium | Due: 2026-12-05 | Send the deck to Dale, no bold here | Added: 2026-12-02 | Source: manual
 - [ ] Low | Due: none | **Someday thing.** | Added: 2026-10-08 | Source: manual
 - [ ] High | Due: 2026-12-07 | **Three days out.** | Added: 2026-12-01 | Source: manual
 
@@ -62,8 +62,8 @@ func TestParseTasks(t *testing.T) {
 	got := ParseTasks(tasksFixture)
 	want := []Task{
 		{Title: "Watch for the Meet invite.", Priority: "Low", Due: "2026-12-06"},
-		{Title: "Apply for the Verizon grant.", Priority: "High", Due: "2026-12-06"},
-		{Title: "Send the deck to Doug, no bold here", Priority: "Medium", Due: "2026-12-05"},
+		{Title: "Apply for the Cornershop grant.", Priority: "High", Due: "2026-12-06"},
+		{Title: "Send the deck to Dale, no bold here", Priority: "Medium", Due: "2026-12-05"},
 		{Title: "Someday thing.", Priority: "Low", Due: ""},
 		{Title: "Three days out.", Priority: "High", Due: "2026-12-07"},
 		{Title: "Renew the car registration.", Priority: "Medium", Due: "2026-11-30"},
@@ -84,7 +84,7 @@ func TestParseTasks(t *testing.T) {
 func TestParseTasksTitles(t *testing.T) {
 	long := strings.Repeat("word ", 60)
 	md := "## Business\n" +
-		"- [ ] High | Due: 2026-12-04 | Call **Doug** about the **AI class** | Added: 2026-12-01 | Source: manual\n" +
+		"- [ ] High | Due: 2026-12-04 | Call **Dale** about the **AI class** | Added: 2026-12-01 | Source: manual\n" +
 		"- [ ] Low | Due: 2026-12-04 | " + long + "| Added: 2026-12-01 | Source: manual\n" +
 		"- [ ] medium | Due: tomorrow | Plain text and no Added field\n" +
 		"- [X] High | Due: 2026-12-04 | **Done with a capital X.** | Added: 2026-12-01 | Source: manual\n" +
@@ -96,7 +96,7 @@ func TestParseTasksTitles(t *testing.T) {
 		t.Fatalf("tasks = %+v, want 3", got)
 	}
 	// The first bold span is the title.
-	if got[0].Title != "Doug" {
+	if got[0].Title != "Dale" {
 		t.Errorf("bold title = %q", got[0].Title)
 	}
 	// With nothing bold, the title is the text before " | Added:", cut at 200.
@@ -148,9 +148,9 @@ func nowState() *State {
 
 func twoPeople() []ChaseItem {
 	return []ChaseItem{
-		{Name: "Tammy Abernethy", Org: "Hope Women's Center", Ask: "Schedule a tour in January", Status: ChaseSent},
-		{Name: "Taylor Wellman", Note: "draft re-confirmed accurate, 30 days.", Link: gmailTammy, Status: ChaseOpen},
-		{Name: "Logan", Status: ChaseOpen},
+		{Name: "Tessa Aldridge", Org: "Juniper Women's Center", Ask: "Schedule a tour in January", Status: ChaseSent},
+		{Name: "Thea Winslow", Note: "draft re-confirmed accurate, 30 days.", Link: gmailTessa, Status: ChaseOpen},
+		{Name: "Lowell", Status: ChaseOpen},
 	}
 }
 
@@ -171,7 +171,7 @@ func TestNowLadderOrder(t *testing.T) {
 	st.Workout = ""
 	st.WorkoutPlan = "Day 1, Absolute Force, 45 minutes. Week: 0 of 3 done."
 	st.Chase = twoPeople()
-	st.MoneyAction = "Send the Ethos Engineers invoice."
+	st.MoneyAction = "Send the Atlas Engineers invoice."
 
 	// Each step answers or puts off the card, and the next rung shows.
 	steps := []struct {
@@ -181,16 +181,16 @@ func TestNowLadderOrder(t *testing.T) {
 	}{
 		// Rung 1: due today through Sunday. The earliest date first, then
 		// High before Low. Monday's task is three days out and waits.
-		{NowDeadline, Claudia, "Now: Send the deck to Doug, no bold here. Due Saturday, Dec 5."},
-		{NowDeadline, Claudia, "Now: Apply for the Verizon grant. Due Sunday, Dec 6."},
+		{NowDeadline, Claudia, "Now: Send the deck to Dale, no bold here. Due Saturday, Dec 5."},
+		{NowDeadline, Claudia, "Now: Apply for the Cornershop grant. Due Sunday, Dec 6."},
 		{NowDeadline, Claudia, "Now: Watch for the Meet invite. Due Sunday, Dec 6."},
 		// Rung 3: before 11:00 the people come before the workout.
-		{NowPerson, Claudia, "Now, 2 of 3: **Taylor Wellman**, draft re-confirmed accurate, 30 days."},
-		{NowPerson, Claudia, "Now, 3 of 3: **Logan**"},
+		{NowPerson, Claudia, "Now, 2 of 3: **Thea Winslow**, draft re-confirmed accurate, 30 days."},
+		{NowPerson, Claudia, "Now, 3 of 3: **Lowell**"},
 		// Rung 4: the workout, before the ask.
 		{NowWorkout, Arnold, "Now: train. Today is Day 1, Absolute Force, 45 minutes. Week: 0 of 3."},
 		// Rung 5: money.
-		{NowMoney, Newton, "Now: money. Send the Ethos Engineers invoice."},
+		{NowMoney, Newton, "Now: money. Send the Atlas Engineers invoice."},
 		// Rung 6: up to 14 days late. High first, then the latest date.
 		{NowOverdue, Claudia, "Now: Pay the quarterly estimate. Was due Dec 2."},
 		{NowOverdue, Claudia, "Now: Call the dentist. Was due Nov 25."},
@@ -239,7 +239,7 @@ func TestNowCardButtons(t *testing.T) {
 	if open.Label != "Open in Casa" || open.URL != "https://merlmartin.com/capture/#today" || open.ID != "" {
 		t.Errorf("link button = %+v", open)
 	}
-	key := taskKey(Task{Title: "Send the deck to Doug, no bold here"})
+	key := taskKey(Task{Title: "Send the deck to Dale, no bold here"})
 	if notNow.Label != "Not now" || notNow.ID != "now:skip:"+key+":2026-12-04" || notNow.URL != "" {
 		t.Errorf("Not now button = %+v", notNow)
 	}
@@ -256,7 +256,7 @@ func TestNowCardButtons(t *testing.T) {
 	st = nowState()
 	st.Chase = twoPeople()
 	c = Now(st, at(9, 0), nil)
-	if len(c.Rows) != 1 || len(c.Rows[0]) != 3 || c.Rows[0][0].ID != "chase:sent:1:2026-12-04" || c.Rows[0][1].ID != "chase:skip:1:2026-12-04" || c.Rows[0][2].URL != gmailTammy {
+	if len(c.Rows) != 1 || len(c.Rows[0]) != 3 || c.Rows[0][0].ID != "chase:sent:1:2026-12-04" || c.Rows[0][1].ID != "chase:skip:1:2026-12-04" || c.Rows[0][2].URL != gmailTessa {
 		t.Errorf("person rows = %+v", c.Rows)
 	}
 
@@ -450,16 +450,16 @@ func TestChaseRowsIsOneRowForTheFirstOpenPerson(t *testing.T) {
 		t.Fatalf("rows = %+v, want one row", rows)
 	}
 	sent, skipB, link := rows[0][0], rows[0][1], rows[0][2]
-	if sent.ID != "chase:sent:1:2026-12-04" || sent.Label != "Sent: Taylor" || skipB.ID != "chase:skip:1:2026-12-04" || skipB.Label != "Skip Taylor" {
+	if sent.ID != "chase:sent:1:2026-12-04" || sent.Label != "Sent: Thea" || skipB.ID != "chase:skip:1:2026-12-04" || skipB.Label != "Skip Thea" {
 		t.Errorf("buttons = %+v", rows[0])
 	}
-	if link.Label != "Open in Gmail" || link.URL != gmailTammy || link.ID != "" {
+	if link.Label != "Open in Gmail" || link.URL != gmailTessa || link.ID != "" {
 		t.Errorf("link = %+v", link)
 	}
-	// Logan has no link: two buttons.
+	// Lowell has no link: two buttons.
 	st.Chase[1].Status = ChaseSkipped
 	if rows := ChaseRows(st); len(rows) != 1 || len(rows[0]) != 2 || rows[0][0].ID != "chase:sent:2:2026-12-04" {
-		t.Errorf("Logan's row = %+v", rows)
+		t.Errorf("Lowell's row = %+v", rows)
 	}
 	st.Chase[2].Status = ChaseSent
 	if rows := ChaseRows(st); rows != nil {
@@ -474,32 +474,32 @@ func TestOnePersonReasonIsCutAt300(t *testing.T) {
 	f.tickAt(8, 31)
 	res := f.svc.HandleButton(context.Background(), "chase:sent:0:2026-12-04", "m1")
 	next := strings.SplitN(res.Note, "\n", 2)[1]
-	if want := "Next, 2 of 5: **Taylor Wellman**, " + strings.Repeat("r", 299) + "…"; next != want {
+	if want := "Next, 2 of 5: **Thea Winslow**, " + strings.Repeat("r", 299) + "…"; next != want {
 		t.Errorf("next line = %q", next)
 	}
 	f.tickAt(12, 30)
-	if got, want := f.out.last().Text, "4 still open.\nNext: **Taylor Wellman**, "+strings.Repeat("r", 299)+"…"; got != want {
+	if got, want := f.out.last().Text, "4 still open.\nNext: **Thea Winslow**, "+strings.Repeat("r", 299)+"…"; got != want {
 		t.Errorf("chase text = %q", got)
 	}
 }
 
 func TestMorningWhenTheFirstPersonIsAlreadyHandled(t *testing.T) {
-	// Tammy was reached before the morning message went out.
+	// Tessa was reached before the morning message went out.
 	f := newFixture(t)
-	f.files.files[pathContacted] = "- 2026-12-04 08:10 | Tammy Abernethy | texted her\n"
+	f.files.files[pathContacted] = "- 2026-12-04 08:10 | Tessa Aldridge | texted her\n"
 	f.tickAt(8, 5)
 	f.tickAt(8, 31)
 	morning := f.out.last()
-	if morning.Slot != SlotMorning || !strings.HasSuffix(morning.Text, "\n2 of 5: **Taylor Wellman**, draft re-confirmed accurate, 30 days.") {
+	if morning.Slot != SlotMorning || !strings.HasSuffix(morning.Text, "\n2 of 5: **Thea Winslow**, draft re-confirmed accurate, 30 days.") {
 		t.Fatalf("morning = %+v", morning)
 	}
-	if strings.Contains(morning.Text, "Tammy") || len(morning.Rows) != 1 || morning.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
-		t.Errorf("morning = %+v, want Taylor only", morning)
+	if strings.Contains(morning.Text, "Tessa") || len(morning.Rows) != 1 || morning.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
+		t.Errorf("morning = %+v, want Thea only", morning)
 	}
 
 	// Everyone handled before the morning message: no person and no buttons.
 	g := newFixture(t)
-	g.files.files[pathContacted] = "- 2026-12-04 | Tammy Abernethy\n- 2026-12-04 | Taylor Wellman\n- 2026-12-04 | Melissa Villegas Drake\n- 2026-12-04 | Logan\n- 2026-12-04 | J Solinsky\n"
+	g.files.files[pathContacted] = "- 2026-12-04 | Tessa Aldridge\n- 2026-12-04 | Thea Winslow\n- 2026-12-04 | Marisol Vega Thorne\n- 2026-12-04 | Lowell\n- 2026-12-04 | J Sorensen\n"
 	g.tickAt(8, 5)
 	g.tickAt(8, 31)
 	morning = g.out.last()
@@ -521,7 +521,7 @@ func TestNowCommandSendsOneCard(t *testing.T) {
 		t.Fatalf("sent %d messages, want exactly one", len(f.out.sent)-before)
 	}
 	card := f.out.last()
-	if card.Voice != Claudia || card.Channel != ChannelCasa || card.Text != "Now: Send the deck to Doug, no bold here. Due Saturday, Dec 5." || len(card.Rows) != 1 {
+	if card.Voice != Claudia || card.Channel != ChannelCasa || card.Text != "Now: Send the deck to Dale, no bold here. Due Saturday, Dec 5." || len(card.Rows) != 1 {
 		t.Errorf("card = %+v", card)
 	}
 	if f.sorter.calls != 0 || f.files.files[pathInbox] != "" {
@@ -538,7 +538,7 @@ func TestNowCommandWorksWithoutTheTasksFile(t *testing.T) {
 	f.tickAt(8, 31)
 	f.clock = at(9, 0)
 	f.svc.HandleMessage(context.Background(), In{Text: "now"})
-	if got := f.out.last(); got.Text != "Now, 1 of 5: **Tammy Abernethy**, new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day." || len(got.Rows) != 1 {
+	if got := f.out.last(); got.Text != "Now, 1 of 5: **Tessa Aldridge**, new draft, asks her to pick a Jan Tue/Wed morning for a center tour, 1 day." || len(got.Rows) != 1 {
 		t.Errorf("card = %+v", got)
 	}
 
@@ -547,7 +547,7 @@ func TestNowCommandWorksWithoutTheTasksFile(t *testing.T) {
 	f.files.fail = true
 	before := len(f.out.sent)
 	f.svc.HandleMessage(context.Background(), In{Text: "next"})
-	if len(f.out.sent) != before+1 || !strings.HasPrefix(f.out.last().Text, "Now, 1 of 5: **Tammy Abernethy**") {
+	if len(f.out.sent) != before+1 || !strings.HasPrefix(f.out.last().Text, "Now, 1 of 5: **Tessa Aldridge**") {
 		t.Errorf("with GitHub down, sent = %+v", f.out.sent[before:])
 	}
 }
@@ -583,11 +583,11 @@ func TestNotNowMovesToTheNextCard(t *testing.T) {
 	if len(f.out.sent) != before+1 {
 		t.Fatalf("After sent %d messages, want one fresh card", len(f.out.sent)-before)
 	}
-	if got := f.out.last(); got.Text != "Now: Apply for the Verizon grant. Due Sunday, Dec 6." || len(got.Rows) != 1 {
+	if got := f.out.last(); got.Text != "Now: Apply for the Cornershop grant. Due Sunday, Dec 6." || len(got.Rows) != 1 {
 		t.Errorf("fresh card = %+v", got)
 	}
 	st := f.state(t)
-	if len(st.NowSkipped) != 1 || st.NowSkipped[0] != taskKey(Task{Title: "Send the deck to Doug, no bold here"}) {
+	if len(st.NowSkipped) != 1 || st.NowSkipped[0] != taskKey(Task{Title: "Send the deck to Dale, no bold here"}) {
 		t.Errorf("NowSkipped = %v", st.NowSkipped)
 	}
 
@@ -613,7 +613,7 @@ func TestNotNowMovesToTheNextCard(t *testing.T) {
 		t.Errorf("after the day roll: day %s, NowSkipped %v", st.Day, st.NowSkipped)
 	}
 	f.svc.HandleMessage(context.Background(), In{Text: "now"})
-	if got := f.out.last().Text; got != "Now: Send the deck to Doug, no bold here. Due Saturday, Dec 5." {
+	if got := f.out.last().Text; got != "Now: Send the deck to Dale, no bold here. Due Saturday, Dec 5." {
 		t.Errorf("the next day = %q", got)
 	}
 }
@@ -625,19 +625,19 @@ func TestChaseTapOnANowCardBringsTheNextPerson(t *testing.T) {
 	f.svc.HandleMessage(context.Background(), In{Text: "now"})
 	card := f.out.last()
 	cardID := fmt.Sprintf("m%d", len(f.out.sent))
-	if !strings.HasPrefix(card.Text, "Now, 1 of 5: **Tammy Abernethy**") {
+	if !strings.HasPrefix(card.Text, "Now, 1 of 5: **Tessa Aldridge**") {
 		t.Fatalf("card = %+v", card)
 	}
 
 	res := f.svc.HandleButton(context.Background(), card.Rows[0][0].ID, cardID)
-	if want := "Tammy is marked sent.\nNext, 2 of 5: **Taylor Wellman**, draft re-confirmed accurate, 30 days."; res.Note != want {
+	if want := "Tessa is marked sent.\nNext, 2 of 5: **Thea Winslow**, draft re-confirmed accurate, 30 days."; res.Note != want {
 		t.Errorf("note = %q", res.Note)
 	}
 	if len(res.Rows) != 1 || res.Rows[0][0].ID != "chase:sent:1:2026-12-04" {
-		t.Errorf("rows = %+v, want Taylor's row", res.Rows)
+		t.Errorf("rows = %+v, want Thea's row", res.Rows)
 	}
 	res.After(context.Background())
-	if !strings.Contains(f.files.files[pathContacted], "| Tammy Abernethy | sent, tapped Sent in Discord") {
+	if !strings.Contains(f.files.files[pathContacted], "| Tessa Aldridge | sent, tapped Sent in Discord") {
 		t.Errorf("contacted file:\n%s", f.files.files[pathContacted])
 	}
 
@@ -678,17 +678,17 @@ func TestWorkoutAndMoneyTapsOnANowCard(t *testing.T) {
 	f.svc.HandleMessage(context.Background(), In{Text: "now"})
 	card = f.out.last()
 	cardID = fmt.Sprintf("m%d", len(f.out.sent))
-	if card.Voice != Newton || card.Text != "Now: money. Send the Ethos Engineers invoice for the 11/19 training." {
+	if card.Voice != Newton || card.Text != "Now: money. Send the Atlas Engineers invoice for the 11/19 training." {
 		t.Fatalf("money card = %+v", card)
 	}
 	if st := f.state(t); st.Pending[cardID].Kind != PendingMoney {
 		t.Errorf("the money card has no pending reply: %+v", st.Pending)
 	}
-	f.svc.HandleMessage(context.Background(), In{Text: "Sent the Ethos invoice", ReplyTo: cardID})
+	f.svc.HandleMessage(context.Background(), In{Text: "Sent the Atlas invoice", ReplyTo: cardID})
 	if st := f.state(t); st.Money != "yes" || f.sorter.calls != 0 {
 		t.Errorf("money = %q, sorter calls = %d", st.Money, f.sorter.calls)
 	}
-	if !strings.Contains(f.files.files[pathMoneyLog], "| Sent the Ethos invoice") {
+	if !strings.Contains(f.files.files[pathMoneyLog], "| Sent the Atlas invoice") {
 		t.Errorf("money log:\n%s", f.files.files[pathMoneyLog])
 	}
 
@@ -714,7 +714,7 @@ func TestNotNowOnTheWorkoutCard(t *testing.T) {
 		t.Fatalf("Not now = %+v", res)
 	}
 	res.After(context.Background())
-	if got := f.out.last(); !strings.HasPrefix(got.Text, "Now, 1 of 3: **Tammy Abernethy**") {
+	if got := f.out.last(); !strings.HasPrefix(got.Text, "Now, 1 of 3: **Tessa Aldridge**") {
 		t.Errorf("fresh card = %+v", got)
 	}
 	// Not now is not an answer: the workout stays open for the day's count.
@@ -725,7 +725,7 @@ func TestNotNowOnTheWorkoutCard(t *testing.T) {
 
 func TestOldStateFileLoadsWithoutNowSkipped(t *testing.T) {
 	path := t.TempDir() + "/state.json"
-	old := `{"day":"2026-12-04","mode":{"kind":"founder"},"chase":[{"name":"Tammy Abernethy","status":"open"}],"chase_loaded":true}`
+	old := `{"day":"2026-12-04","mode":{"kind":"founder"},"chase":[{"name":"Tessa Aldridge","status":"open"}],"chase_loaded":true}`
 	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}

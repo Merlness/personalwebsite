@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseScore, parseMoney, moneyLine, appendMoney, weekScore, mondayOf } from "../js/score.js";
 
 const SCORE = "# Score\n\n- 2026-11-29 | people 5/5 sent, 0 skipped | workout full | money yes | lines yes | normal\n- 2026-11-30 | people 3/5 sent, 1 skipped | workout no answer | money no | lines no | normal\n- 2026-12-01 | people 2/5 sent, 0 skipped | workout full | money yes | lines no | hard week\n";
-const MONEY = "# Money Log\n\n- 2026-11-28 10:00 | payment $900 | old month\n- 2026-12-01 09:00 | invoice $2,000 | Ethos\n- 2026-12-02 16:20 | payment $1,850.50 | Ethos paid\n- 2026-12-03 16:20 | Called Kevin about the bid\n";
+const MONEY = "# Money Log\n\n- 2026-11-28 10:00 | payment $900 | old month\n- 2026-12-01 09:00 | invoice $2,000 | Atlas\n- 2026-12-02 16:20 | payment $1,850.50 | Atlas paid\n- 2026-12-03 16:20 | Called Kellan about the bid\n";
 
 test("parseScore reads the bot's daily lines", () => {
   const s = parseScore(SCORE);
@@ -17,8 +17,8 @@ test("parseMoney sorts kinds and reads dollars", () => {
 });
 
 test("moneyLine and appendMoney", () => {
-  const line = moneyLine({ kind: "payment", amount: "$2,000", note: "Ethos | training", now: new Date("2026-12-04T23:04:00Z") });
-  assert.equal(line, "- 2026-12-04 16:04 | payment $2,000 | Ethos training");
+  const line = moneyLine({ kind: "payment", amount: "$2,000", note: "Atlas | training", now: new Date("2026-12-04T23:04:00Z") });
+  assert.equal(line, "- 2026-12-04 16:04 | payment $2,000 | Atlas training");
   assert.equal(moneyLine({ kind: "proposal", amount: "", note: "", now: new Date("2026-12-04T23:04:00Z") }), "- 2026-12-04 16:04 | proposal");
   const fresh = appendMoney("", line);
   assert.match(fresh, /^---\ntags: \[money-log, pulse\]\ncreated: 2026-12-04\n---/);

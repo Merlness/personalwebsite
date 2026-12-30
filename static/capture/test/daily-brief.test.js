@@ -11,7 +11,7 @@ test("reads only the numbered follow-ups in the morning brief", () => {
     "## Today",
     "",
     "1. **Sam Ortiz (Studio)** — confirm the next session, 1 day.",
-    "2. **Taylor Reyes** — follow up on the proposal, 4 days.",
+    "2. **Thea Reyes** — follow up on the proposal, 4 days.",
     "Events to sign up for: 2.",
     "",
     "## Questions",
@@ -21,7 +21,7 @@ test("reads only the numbered follow-ups in the morning brief", () => {
     date: "2026-11-26",
     picks: [
       { name: "Sam Ortiz (Studio)", summary: "confirm the next session, 1 day.", link: null },
-      { name: "Taylor Reyes", summary: "follow up on the proposal, 4 days.", link: null },
+      { name: "Thea Reyes", summary: "follow up on the proposal, 4 days.", link: null },
     ],
     workout: "",
     money: "",
@@ -52,28 +52,28 @@ test("reads the Gmail link at the end of a pick and the workout and money lines"
     "",
     "## Today",
     "",
-    "1. **Tammy Abernethy** — pick a Jan morning for a tour, 1 day. [Gmail](https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a234630ab6c85e0)",
-    "2. **Logan** — draft accurate, 17 days. [link](https://evil.example/x)",
+    "1. **Tessa Aldridge** — pick a Jan morning for a tour, 1 day. [Gmail](https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a0000000000a002)",
+    "2. **Lowell** — draft accurate, 17 days. [link](https://evil.example/x)",
     "",
     "## Workout",
     "",
     "Day 1, Absolute Force, 45 minutes. Week: 0 of 3 done.",
     "",
     "## Money",
-    "Send the Ethos invoice.",
+    "Send the Atlas invoice.",
     "",
     "## Questions",
   ].join("\n");
   const b = parseDailyBrief(brief);
   assert.deepEqual(b.picks[0], {
-    name: "Tammy Abernethy",
+    name: "Tessa Aldridge",
     summary: "pick a Jan morning for a tour, 1 day.",
-    link: "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a234630ab6c85e0",
+    link: "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a0000000000a002",
   });
   assert.equal(b.picks[1].link, null, "only Gmail links are kept");
   assert.equal(b.picks[1].summary, "draft accurate, 17 days.");
   assert.equal(b.workout, "Day 1, Absolute Force, 45 minutes. Week: 0 of 3 done.");
-  assert.equal(b.money, "Send the Ethos invoice.");
+  assert.equal(b.money, "Send the Atlas invoice.");
 });
 
 test("reads Friday's one parked item to check, and nothing when the section is missing", () => {

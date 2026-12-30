@@ -511,7 +511,7 @@ func (s *Service) sortAndFile(ctx context.Context, book Book, in In, text string
 		}
 		s.say(ctx, book, Claudia, "filed", map[string]string{"where": where})
 		if route.Done {
-			// "I emailed Tammy" also answers today's list.
+			// "I emailed Tessa" also answers today's list.
 			var marked string
 			_ = s.withState(func(st *State) {
 				if i := MatchChase(st.Chase, who.Name); i >= 0 {

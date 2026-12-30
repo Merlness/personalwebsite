@@ -17,7 +17,7 @@ func TestToComponents(t *testing.T) {
 	}
 
 	rows := [][]claudia.Button{
-		{{ID: "chase:sent:0:2026-12-04", Label: "Sent: Tammy", Style: "success"}, {ID: "chase:skip:0:2026-12-04", Label: "Skip Tammy", Style: "secondary"}},
+		{{ID: "chase:sent:0:2026-12-04", Label: "Sent: Tessa", Style: "success"}, {ID: "chase:skip:0:2026-12-04", Label: "Skip Tessa", Style: "secondary"}},
 		{{ID: "", Label: "no id"}}, // dropped, and its empty row with it
 		{{ID: "x", Label: strings.Repeat("L", 200), Style: "unknown"}},
 	}
@@ -52,7 +52,7 @@ func TestToComponents(t *testing.T) {
 }
 
 func TestWithNote(t *testing.T) {
-	if got := withNote("Five people today.", "Eso. Tammy is done."); got != "Five people today.\n> Eso. Tammy is done." {
+	if got := withNote("Five people today.", "Eso. Tessa is done."); got != "Five people today.\n> Eso. Tessa is done." {
 		t.Errorf("got %q", got)
 	}
 	if got := withNote("Text", ""); got != "Text" {
@@ -69,8 +69,8 @@ func TestWithNote(t *testing.T) {
 }
 
 func TestWithNoteKeepsTheNextPersonOnItsOwnLine(t *testing.T) {
-	got := withNote("Good morning.\n1 of 5: **Tammy Abernethy**, tour dates", "Tammy is marked sent.\nNext, 2 of 5: **Taylor Wellman**, her recording")
-	want := "Good morning.\n1 of 5: **Tammy Abernethy**, tour dates\n> Tammy is marked sent.\n> Next, 2 of 5: **Taylor Wellman**, her recording"
+	got := withNote("Good morning.\n1 of 5: **Tessa Aldridge**, tour dates", "Tessa is marked sent.\nNext, 2 of 5: **Thea Winslow**, her recording")
+	want := "Good morning.\n1 of 5: **Tessa Aldridge**, tour dates\n> Tessa is marked sent.\n> Next, 2 of 5: **Thea Winslow**, her recording"
 	if got != want {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
@@ -183,8 +183,8 @@ func TestModalValue(t *testing.T) {
 
 func TestLinkButtons(t *testing.T) {
 	rows := [][]claudia.Button{{
-		{ID: "chase:sent:0:2026-12-04", Label: "Sent: Taylor", Style: "success"},
-		{Label: "Open draft", URL: "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a1a73a95a428bbe"},
+		{ID: "chase:sent:0:2026-12-04", Label: "Sent: Thea", Style: "success"},
+		{Label: "Open draft", URL: "https://mail.google.com/mail/?authuser=merl@bennusystems.com#all/1a0000000000a001"},
 		{Label: "Bad link", URL: "javascript:alert(1)"},
 	}}
 	got := toComponents(rows)[0].(discordgo.ActionsRow).Components
