@@ -19,6 +19,8 @@ import { parseDrafts } from "./drafts.js";
 import { ladder, afterLine, taskTitle } from "./now.js";
 import { createNoteQueue } from "./note-queue.js";
 import { createFoodTab } from "./food-tab.js";
+import { parseBoard } from "./board.js";
+import { createBoardCard } from "./board-card.js";
 
 // The server pins the repo too (captureapi/proxy.go). Nothing here is a
 // setting any more: one phone, one API, one repo.
@@ -39,6 +41,7 @@ const FILES = {
   staples: "pulse/food-staples.md",
   foodPlan: "pulse/food-plan.md",
   shopping: "pulse/shopping.md",
+  board: "pulse/board.md",
 };
 const FOOD_FILES = [FILES.staples, FILES.foodPlan, FILES.shopping];
 const LS = { token: "capture.appToken", queue: "capture.queue", cache: "capture.filecache", workout: "capture.workoutState", notNow: "capture.notnow" };
@@ -223,7 +226,7 @@ window.addEventListener("hashchange", () => showTab(location.hash.slice(1), { pu
 
 function tabForPath(path) {
   if (path === FILES.tasks || path === FILES.inbox) return "tasks";
-  if (path === FILES.brief) return "today";
+  if (path === FILES.brief || path === FILES.board) return "today";
   if (path === FILES.contacted) return "people";
   if (path === FILES.score || path === FILES.money) return "score";
   if (FOOD_FILES.includes(path)) return "food";
@@ -443,9 +446,11 @@ function dateLine() {
 }
 
 LOADERS.today = () => withFiles(
-  [FILES.brief, FILES.contacted, FILES.drafts, FILES.tasks, FILES.todayWorkout, FILES.ledger, FILES.score, FILES.money],
+  [FILES.brief, FILES.contacted, FILES.drafts, FILES.tasks, FILES.todayWorkout, FILES.ledger, FILES.score, FILES.money, FILES.board],
   paintToday,
 );
+
+const boardCard = createBoardCard({ el, iconLink });
 
 // "Not now" hides one move until tomorrow. It lives on this phone only.
 function notNow() {
@@ -574,6 +579,7 @@ function paintToday(offline) {
   const weekday = dateLine().split(",")[0];
   header(root, dateLine(), `${greeting()},\nMerl.`, `Your ${weekday}, one move at a time.`, true);
   offlineNote(root, offline);
+  root.appendChild(boardCard(parseBoard(text(FILES.board)), today()));
 
   const b = brief();
   const d = today();
