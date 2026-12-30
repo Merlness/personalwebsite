@@ -57,3 +57,17 @@ export function readLabel(board, today) {
   const time = `${hour % 12 || 12}:${minute} ${hour < 12 ? "AM" : "PM"}`;
   return day === today ? `as of ${time}` : `as of ${monthDay.format(new Date(day))}, ${time}`;
 }
+
+// What moves this side's score, best pay for one more first. Every habit is
+// worth the same share of the score, so one more of a small target pays most.
+export function nextMoves(side) {
+  const share = 100 / side.habits.length;
+  return side.habits
+    .filter((h) => h.done < h.target)
+    .map(({ name, unit, done, target }) => {
+      const left = target - done;
+      const points = (n) => (share * n) / target;
+      return { name, unit, left, each: points(Math.min(1, left)), all: points(left) };
+    })
+    .sort((a, b) => b.each - a.each);
+}

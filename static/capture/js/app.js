@@ -20,7 +20,7 @@ import { ladder, afterLine, taskTitle } from "./now.js";
 import { createNoteQueue } from "./note-queue.js";
 import { createFoodTab } from "./food-tab.js";
 import { parseBoard } from "./board.js";
-import { createBoardCard } from "./board-card.js";
+import { createBoardCard, nextMovesCard } from "./board-card.js";
 
 // The server pins the repo too (captureapi/proxy.go). Nothing here is a
 // setting any more: one phone, one API, one repo.
@@ -451,6 +451,7 @@ LOADERS.today = () => withFiles(
 );
 
 const boardCard = createBoardCard({ el, iconLink });
+const scoreBoardCard = createBoardCard({ el, iconLink });
 
 // "Not now" hides one move until tomorrow. It lives on this phone only.
 function notNow() {
@@ -1066,7 +1067,7 @@ function paintWorkoutCard(root, activeDay, label, card, loggedToday) {
 }
 
 // ---------- Score ----------
-LOADERS.score = () => withFiles([FILES.score, FILES.contacted, FILES.ledger, FILES.money], paintScore);
+LOADERS.score = () => withFiles([FILES.board, FILES.score, FILES.contacted, FILES.ledger, FILES.money], paintScore);
 
 function paintScore(offline) {
   const root = $("tab-score");
@@ -1074,8 +1075,17 @@ function paintScore(offline) {
   const d = today();
   const s = weekScore({ scoreMd: text(FILES.score), contactedMd: text(FILES.contacted), ledgerMd: text(FILES.ledger), moneyMd: text(FILES.money), today: d });
   const monthName = new Intl.DateTimeFormat("en-US", { timeZone: "America/Phoenix", month: "long" }).format(new Date());
-  header(root, "The score", "This week", "Three numbers against your targets. Nothing else.");
+  header(root, "The score", "This week", "You and Sara, what to do next, then your three numbers.");
   offlineNote(root, offline);
+
+  const board = parseBoard(text(FILES.board));
+  root.appendChild(scoreBoardCard(board, d));
+  const next = nextMovesCard(el, board, d);
+  if (next) {
+    h2(root, "What to do next", "points it adds");
+    root.appendChild(next);
+  }
+  h2(root, "Your three numbers");
 
   const big = (label, n, shown, of, ofLabel) => {
     const c = el("div", "card");

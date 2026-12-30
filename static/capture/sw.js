@@ -1,4 +1,4 @@
-const CACHE = "capture-v41";
+const CACHE = "capture-v42";
 const SHELL = [
   "./",
   "index.html",

@@ -2,9 +2,30 @@
 // DOM. Names and trash talk are typed by other people, so all of it goes in as
 // text.
 
-import { boardHeadline, boardIsCurrent, readLabel } from "./board.js";
+import { boardHeadline, boardIsCurrent, nextMoves, readLabel } from "./board.js";
 
 const LIVE_BOARD = "https://claude.ai/artifact/FKEUZhU2V16eyptNnghFhM";
+
+const oneDecimal = (n) => Math.round(n * 10) / 10;
+
+// What to do next, for the Score tab. Null when there is no score this week.
+export function nextMovesCard(el, board, today) {
+  if (!boardIsCurrent(board, today) || !board.sides[0].habits.length) return null;
+  const card = el("div", "card board-next");
+  const moves = nextMoves(board.sides[0]);
+  if (!moves.length) card.appendChild(el("p", "muted", "Every habit is full. Nothing left to do this week."));
+  for (const m of moves) {
+    const row = el("div", "board-habit");
+    const name = el("span");
+    name.append(el("b", "", m.name), el("div", "muted small", `${[oneDecimal(m.left), m.unit].filter(Boolean).join(" ")} to go`));
+    // One cardio point pays almost nothing, so a tiny step shows the whole gain.
+    const oneAtATime = m.left > 1 && m.each >= 0.5;
+    const pays = oneAtATime ? `+${oneDecimal(m.each)} each` : `+${oneDecimal(m.all)}`;
+    row.append(name, el("span", "", pays));
+    card.appendChild(row);
+  }
+  return card;
+}
 
 export function createBoardCard({ el, iconLink }) {
   // Today repaints each time the app comes to the front; an open card stays open.
@@ -19,8 +40,6 @@ export function createBoardCard({ el, iconLink }) {
     row.append(el("span", "", side.name), bar, el("span", "board-pct", side.pct === null ? "Not in yet" : `${side.pct}%`));
     return row;
   }
-
-  const oneDecimal = (n) => Math.round(n * 10) / 10;
 
   function habitRow(h) {
     const row = el("div", "board-habit");

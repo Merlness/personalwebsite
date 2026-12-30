@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseBoard, boardHeadline, boardIsCurrent, readLabel } from "../js/board.js";
+import { parseBoard, boardHeadline, boardIsCurrent, readLabel, nextMoves } from "../js/board.js";
 
 const TODAY = "2026-12-29";
 
@@ -123,4 +123,29 @@ test("a missing or garbled Done counts as 0", () => {
   const [merl] = parseBoard(file({ merl: ["- Walks | Target: 5", habit("lots", 5), habit(5, 5)] })).sides;
   assert.deepEqual(merl.habits.map((h) => [h.done, h.pct]), [[0, 0], [0, 0], [5, 100]]);
   assert.equal(merl.pct, 33);
+});
+
+const moves = (merl) => nextMoves(parseBoard(file({ merl })).sides[0]);
+
+test("nextMoves puts the habit that pays most for one more first", () => {
+  const got = moves([habit(1, 12, "Meals"), habit(0, 2, "Strength"), habit(0, 1, "Offers"), habit(117, 150, "Cardio")]);
+  assert.deepEqual(got.map((m) => m.name), ["Offers", "Strength", "Meals", "Cardio"]);
+});
+
+test("nextMoves leaves out a habit that is full or over", () => {
+  assert.deepEqual(moves([habit(17, 15, "People"), habit(1, 1, "Posts")]), []);
+});
+
+test("nextMoves gives what is left, the points for one more, and for all of it", () => {
+  const [m] = moves([habit(0, 2, "Strength"), ...Array.from({ length: 7 }, () => habit(5, 5))]);
+  assert.deepEqual(m, { name: "Strength", unit: "", left: 2, each: 6.25, all: 12.5 });
+});
+
+test("one more never pays more than what is left", () => {
+  const [m] = moves([habit(3.5, 4, "Hours")]);
+  assert.deepEqual([m.left, m.each, m.all], [0.5, 12.5, 12.5]);
+});
+
+test("nextMoves is empty for a side with no habits", () => {
+  assert.deepEqual(moves([]), []);
 });
